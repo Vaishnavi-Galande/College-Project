@@ -1,6 +1,7 @@
 /**
  * main.js — Homepage & shared UI behaviours
  * Fetches featured restaurants from Java backend
+ * FIX: Added proper error handling for non-JSON / CORS / 403 responses
  */
 
 // ── Navbar scroll shadow ──────────────────────────────────────────────────────
@@ -61,15 +62,41 @@ async function loadFeaturedRestaurants() {
   featEl.innerHTML = `<p style="color:var(--grey-500);text-align:center;padding:40px;grid-column:1/-1;">Loading...</p>`;
 
   try {
-    const res  = await fetch(`${API_BASE}/api/restaurants`);
+    const res = await fetch(`${API_BASE}/api/restaurants`);
+
+    // ✅ FIX: Check HTTP status before trying to parse JSON
+    if (!res.ok) {
+      const statusText = `HTTP ${res.status} – ${res.statusText}`;
+      console.error('Backend returned error:', statusText);
+      featEl.innerHTML = `<p style="color:#e74c3c;text-align:center;padding:40px;grid-column:1/-1;">
+        Server error (${statusText}). Check that the backend is running on port 8080 and CORS is configured correctly.
+      </p>`;
+      return;
+    }
+
+    // ✅ FIX: Guard against non-JSON content-type
+    const contentType = res.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) {
+      console.error('Backend returned non-JSON response. Content-Type:', contentType);
+      featEl.innerHTML = `<p style="color:#e74c3c;text-align:center;padding:40px;grid-column:1/-1;">
+        Unexpected response from server. Make sure the backend is running correctly.
+      </p>`;
+      return;
+    }
+
     const data = await res.json();
-    // Show first 4 on homepage
     featEl.innerHTML = data.slice(0, 4).map(renderRestCard).join('');
+
   } catch (err) {
     console.error('Failed to load featured restaurants:', err);
-    featEl.innerHTML = `<p style="color:#e74c3c;text-align:center;padding:40px;grid-column:1/-1;">
-      Could not load restaurants. Make sure the backend is running.
-    </p>`;
+
+    // ✅ Distinguish between network error and parse error
+    let msg = 'Could not reach the backend. Make sure it is running on <strong>http://localhost:8080</strong>.';
+    if (err instanceof SyntaxError) {
+      msg = 'Backend returned an unexpected response (not JSON). Check for CORS/403 errors in the Network tab.';
+    }
+
+    featEl.innerHTML = `<p style="color:#e74c3c;text-align:center;padding:40px;grid-column:1/-1;">${msg}</p>`;
   }
 }
 

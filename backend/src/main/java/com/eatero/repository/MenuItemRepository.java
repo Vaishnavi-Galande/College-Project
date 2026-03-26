@@ -10,18 +10,28 @@ import java.util.List;
 @Repository
 public interface MenuItemRepository extends JpaRepository<MenuItem, Long> {
 
-    @Query("SELECT m FROM MenuItem m WHERE m.restaurant.id = :restId " +
-           "AND m.isAvailable = true " +
-           "AND (:cat IS NULL OR m.category = :cat) " +
-           "AND (:diet IS NULL OR m.dietType = :diet) " +
-           "AND (:q IS NULL OR LOWER(m.name) LIKE LOWER(CONCAT('%', :q, '%')))")
-    List<MenuItem> filterMenu(@Param("restId") Long restId,
-                              @Param("cat")    String cat,
-                              @Param("diet")   String diet,
-                              @Param("q")      String query);
+    // ✅ FIX: Spring Data traverses relationships with underscore notation.
+    // MenuItem has field `restaurant` (a Restaurant object), not `restaurantId`.
+    // So we use `Restaurant_Id` to mean restaurant.id
 
+    // All available items for a restaurant
+    List<MenuItem> findByRestaurant_IdAndIsAvailableTrue(Long restaurantId);
+
+    // Filtered by category only
+    List<MenuItem> findByRestaurant_IdAndCategoryAndIsAvailableTrue(
+            Long restaurantId, String category);
+
+    // Filtered by diet only
+    List<MenuItem> findByRestaurant_IdAndDietTypeAndIsAvailableTrue(
+            Long restaurantId, String dietType);
+
+    // Filtered by both category and diet
+    List<MenuItem> findByRestaurant_IdAndCategoryAndDietTypeAndIsAvailableTrue(
+            Long restaurantId, String category, String dietType);
+
+    // Health tag search for AI recommendations
     @Query("SELECT m FROM MenuItem m WHERE m.isAvailable = true " +
-           "AND (:diet IS NULL OR m.dietType = :diet) " +
-           "AND LOWER(m.healthTags) LIKE LOWER(CONCAT('%', :tag, '%'))")
+           "AND LOWER(m.healthTags) LIKE LOWER(CONCAT('%', :tag, '%')) " +
+           "AND (:diet IS NULL OR m.dietType = :diet)")
     List<MenuItem> findByHealthTag(@Param("tag") String tag, @Param("diet") String diet);
 }

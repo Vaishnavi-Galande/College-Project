@@ -1,9 +1,12 @@
 package com.eatero.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 
 @Entity
 @Table(name = "order_items")
+@JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
 public class OrderItem {
 
     @Id
@@ -12,11 +15,13 @@ public class OrderItem {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "order_id", nullable = false)
+    @JsonIgnore  // ✅ prevents circular reference: Order → OrderItem → Order → ...
     private Order order;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "menu_item_id", nullable = false)
-    private MenuItem menuItem;
+    @JsonIgnoreProperties({"hibernateLazyInitializer", "handler", "restaurant"})
+    private MenuItem menuItem;  // ✅ include menuItem details but ignore its restaurant
 
     @Column(nullable = false)
     private Integer quantity;

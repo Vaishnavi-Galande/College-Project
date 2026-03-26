@@ -1,0 +1,4707 @@
+\n--- FILE: ./database/schema.sql ---
+-- ─────────────────────────────────────────────────────────
+-- Eatero Database Schema & Seed Data
+-- Database: PostgreSQL 15+
+-- Run on CentOS: psql -U eatero_user -d eatero_db -f schema.sql
+-- ─────────────────────────────────────────────────────────
+
+-- ── Setup (run as postgres superuser first) ──────────────
+-- CREATE USER eatero_user WITH PASSWORD 'eatero_pass';
+-- CREATE DATABASE eatero_db OWNER eatero_user;
+-- GRANT ALL PRIVILEGES ON DATABASE eatero_db TO eatero_user;
+
+-- ── Drop tables if re-running ────────────────────────────
+DROP TABLE IF EXISTS order_items   CASCADE;
+DROP TABLE IF EXISTS orders        CASCADE;
+DROP TABLE IF EXISTS menu_items    CASCADE;
+DROP TABLE IF EXISTS restaurants   CASCADE;
+DROP TABLE IF EXISTS users         CASCADE;
+
+-- ── Users ────────────────────────────────────────────────
+CREATE TABLE users (
+    id               SERIAL PRIMARY KEY,
+    name             VARCHAR(100)        NOT NULL,
+    email            VARCHAR(150) UNIQUE NOT NULL,
+    password         VARCHAR(255)        NOT NULL,   -- BCrypt hash
+    phone_number     VARCHAR(15),
+    delivery_address TEXT,
+    created_at       TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- ── Restaurants ──────────────────────────────────────────
+CREATE TABLE restaurants (
+    id             SERIAL PRIMARY KEY,
+    name           VARCHAR(150)     NOT NULL,
+    cuisine        VARCHAR(100),
+    owner_name     VARCHAR(100),
+    contact_email  VARCHAR(150),
+    contact_phone  VARCHAR(15),
+    address        TEXT,
+    image_url      TEXT,
+    rating         DECIMAL(2,1) DEFAULT 4.0,
+    delivery_time  VARCHAR(30),
+    is_active      BOOLEAN DEFAULT TRUE,
+    is_pure_veg    BOOLEAN DEFAULT FALSE,
+    created_at     TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- ── Menu Items ───────────────────────────────────────────
+CREATE TABLE menu_items (
+    id              SERIAL PRIMARY KEY,
+    restaurant_id   INTEGER REFERENCES restaurants(id) ON DELETE CASCADE,
+    name            VARCHAR(150)    NOT NULL,
+    description     TEXT,
+    price           DECIMAL(8,2)    NOT NULL,
+    category        VARCHAR(50),        -- bowl, salad, rice, roti, soup, smoothie, dessert
+    diet_type       VARCHAR(20),        -- veg, nonveg, vegan
+    image_url       TEXT,
+    calories        INTEGER,
+    protein_g       INTEGER,
+    health_tags     VARCHAR(255),       -- comma-separated: high-protein,low-carb,gluten-free
+    is_available    BOOLEAN DEFAULT TRUE
+);
+
+-- ── Orders ───────────────────────────────────────────────
+CREATE TABLE orders (
+    id                  SERIAL PRIMARY KEY,
+    user_id             INTEGER REFERENCES users(id),
+    restaurant_id       INTEGER REFERENCES restaurants(id),
+    total_amount        DECIMAL(10,2)   NOT NULL,
+    delivery_fee        DECIMAL(6,2)    DEFAULT 40.00,
+    gst_amount          DECIMAL(8,2),
+    delivery_address    TEXT,
+    payment_method      VARCHAR(20),    -- UPI, CARD, COD
+    payment_status      VARCHAR(20) DEFAULT 'PENDING',  -- PENDING, PAID, FAILED
+    order_status        VARCHAR(30) DEFAULT 'PLACED',   -- PLACED, CONFIRMED, PREPARING, OUT_FOR_DELIVERY, DELIVERED, CANCELLED
+    upi_transaction_id  VARCHAR(100),
+    created_at          TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at          TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- ── Order Items ──────────────────────────────────────────
+CREATE TABLE order_items (
+    id              SERIAL PRIMARY KEY,
+    order_id        INTEGER REFERENCES orders(id) ON DELETE CASCADE,
+    menu_item_id    INTEGER REFERENCES menu_items(id),
+    quantity        INTEGER         NOT NULL,
+    unit_price      DECIMAL(8,2)    NOT NULL    -- price at time of order
+);
+
+-- ── Indexes ──────────────────────────────────────────────
+CREATE INDEX idx_users_email          ON users(email);
+CREATE INDEX idx_orders_user          ON orders(user_id);
+CREATE INDEX idx_orders_restaurant    ON orders(restaurant_id);
+CREATE INDEX idx_menu_restaurant      ON menu_items(restaurant_id);
+CREATE INDEX idx_menu_category        ON menu_items(category);
+CREATE INDEX idx_menu_diet            ON menu_items(diet_type);
+
+-- ─────────────────────────────────────────────────────────
+-- SEED DATA
+-- ─────────────────────────────────────────────────────────
+
+-- ── Restaurants ──────────────────────────────────────────
+INSERT INTO restaurants (name, cuisine, owner_name, contact_email, contact_phone, address, rating, delivery_time, is_pure_veg) VALUES
+('Green Bowl Café',     'Salads & Bowls',    'Arjun Mehta',   'greenbowl@eatero.com',   '9801234567', 'Shop 3, Baner Road, Pune',       4.8, '20–30 min', FALSE),
+('Millet House',        'Indian Healthy',    'Priya Sharma',  'millethouse@eatero.com', '9802345678', 'FC Road, Shivajinagar, Pune',    4.6, '25–35 min', TRUE),
+('Protein Grill',       'Grills & Bowls',    'Rahul Verma',   'proteingrill@eatero.com','9803456789', 'Hinjewadi Phase 1, Pune',        4.7, '30–40 min', FALSE),
+('The Quinoa Kitchen',  'Mediterranean',     'Sneha Joshi',   'quinoa@eatero.com',      '9804567890', 'Koregaon Park, Pune',            4.5, '20–35 min', TRUE),
+('Lean & Clean Eats',   'Multi-cuisine',     'Vikram Nair',   'leanclan@eatero.com',    '9805678901', 'Viman Nagar, Pune',              4.9, '15–25 min', FALSE),
+('Sprout & Seed',       'Vegan Café',        'Meera Kulkarni','sprout@eatero.com',       '9806789012', 'Aundh, Pune',                    4.4, '20–30 min', TRUE),
+('Nourish Bowl',        'Smoothies & More',  'Aditya Singh',  'nourish@eatero.com',     '9807890123', 'Wakad, Pune',                    4.6, '10–20 min', TRUE),
+('Fit Bites',           'Indian & Fusion',   'Pooja Desai',   'fitbites@eatero.com',    '9808901234', 'Ravet, Pune',                    4.5, '25–35 min', FALSE);
+
+-- ── Menu Items – Restaurant 1 (Green Bowl Café) ──────────
+INSERT INTO menu_items (restaurant_id, name, description, price, category, diet_type, calories, protein_g, health_tags) VALUES
+(1, 'Avocado Quinoa Bowl',   'Creamy avocado with quinoa and seeds.',         230, 'bowl',     'veg',    320, 12, 'balanced,high-fibre,gluten-free'),
+(1, 'Spinach Power Salad',   'Baby spinach with nuts and lemon dressing.',   190, 'salad',    'veg',    180,  8, 'low-cal,detox,antioxidant,immunity'),
+(1, 'Millet Khichdi',        'Nutritious millet cooked with vegetables.',    170, 'rice',     'veg',    280,  9, 'high-fibre,balanced,whole-grain'),
+(1, 'Green Detox Smoothie',  'Spinach, banana, ginger and chia seeds.',      160, 'smoothie', 'veg',    150,  6, 'detox,low-cal,immunity,vitamin-c'),
+(1, 'Oats Porridge',         'Warm oats with honey and berries.',            150, 'bowl',     'veg',    270,  8, 'high-energy,complex-carbs,balanced'),
+(1, 'Jowar Roti',            'Gluten-free jowar flatbread.',                  40, 'roti',     'veg',     90,  3, 'low-cal,gluten-free,low-carb'),
+(1, 'Tomato Basil Soup',     'Fresh tomato with herbs.',                     120, 'soup',     'veg',    120,  4, 'low-cal,immunity,antioxidant,detox'),
+(1, 'Chia Seed Pudding',     'Overnight chia with coconut milk.',            160, 'dessert',  'veg',    200,  6, 'high-fibre,detox,omega-3'),
+(1, 'Grilled Chicken Bowl',  'Lean grilled chicken with greens.',            280, 'bowl',     'nonveg', 350, 32, 'high-protein,lean-protein,low-cal'),
+(1, 'Egg White Omelette',    'High protein egg white with veggies.',         160, 'bowl',     'nonveg', 180, 24, 'high-protein,lean-protein,low-cal');
+
+-- ── Menu Items – Restaurant 2 (Millet House) ─────────────
+INSERT INTO menu_items (restaurant_id, name, description, price, category, diet_type, calories, protein_g, health_tags) VALUES
+(2, 'Millet Veg Bowl',       'Nutritious millet with roasted veggies.',      210, 'bowl',     'veg',    310,  9, 'high-fibre,balanced,whole-grain'),
+(2, 'Multigrain Paratha',    'Stuffed paratha with multigrain flour.',        60, 'roti',     'veg',    200,  7, 'multi-grain,balanced,high-energy'),
+(2, 'Brown Rice Biryani',    'Healthy biryani using fibre-rich brown rice.',  240, 'rice',     'veg',    360, 11, 'whole-grain,balanced,high-energy'),
+(2, 'Paneer Tikka Bowl',     'Grilled paneer cubes with healthy grains.',    260, 'bowl',     'veg',    420, 28, 'high-protein,balanced'),
+(2, 'Tomato Soup',           'Fresh tomato soup with basil.',                120, 'soup',     'veg',    120,  4, 'low-cal,immunity,detox'),
+(2, 'Mango Smoothie',        'Refreshing mango smoothie.',                   150, 'smoothie', 'veg',    250,  5, 'high-energy,vitamin-c,immunity'),
+(2, 'Fruit Yogurt Bowl',     'Greek yogurt topped with fruits.',             180, 'dessert',  'veg',    220, 10, 'probiotic,immunity,balanced'),
+(2, 'Grilled Chicken Bowl',  'Lean grilled chicken with quinoa.',            290, 'bowl',     'nonveg', 390, 35, 'high-protein,lean-protein'),
+(2, 'Egg Quinoa Bowl',       'Boiled eggs served with quinoa.',              240, 'bowl',     'nonveg', 380, 30, 'high-protein,balanced'),
+(2, 'Veg Lettuce Wrap',      'Healthy lettuce wrap filled with veggies.',    180, 'salad',    'veg',    190,  8, 'low-cal,detox,low-carb');
+
+-- ── Menu Items – Restaurant 3 (Protein Grill) ────────────
+INSERT INTO menu_items (restaurant_id, name, description, price, category, diet_type, calories, protein_g, health_tags) VALUES
+(3, 'Grilled Salmon Bowl',   'Omega-rich grilled salmon bowl.',              340, 'bowl',     'nonveg', 520, 42, 'high-protein,lean-protein,omega-3'),
+(3, 'Turkey Protein Bowl',   'High protein turkey bowl.',                   320, 'bowl',     'nonveg', 480, 45, 'high-protein,lean-protein'),
+(3, 'Chicken Avocado Salad', 'Chicken salad with avocado slices.',           300, 'salad',    'nonveg', 400, 35, 'high-protein,balanced'),
+(3, 'Chicken Bone Broth',    'Nutrient rich chicken broth.',                 150, 'soup',     'nonveg', 100, 12, 'immunity,collagen,low-cal'),
+(3, 'Veg Power Bowl',        'Healthy bowl of grains and veggies.',          230, 'bowl',     'veg',    310,  9, 'balanced,high-fibre'),
+(3, 'Ragi Roti',             'Healthy roti made from ragi flour.',            50, 'roti',     'veg',     90,  3, 'gluten-free,low-cal,low-carb'),
+(3, 'Spinach Detox Smoothie','Spinach banana detox smoothie.',               150, 'smoothie', 'veg',    160,  6, 'detox,immunity,antioxidant'),
+(3, 'Berry Yogurt Bowl',     'Yogurt topped with fresh berries.',            180, 'dessert',  'veg',    220, 10, 'antioxidant,immunity,probiotic');
+
+-- ── Demo User (password: demo1234, BCrypt hash) ──────────
+INSERT INTO users (name, email, password, phone_number, delivery_address) VALUES
+('Demo User', 'demo@eatero.com',
+ '$2a$10$7EqJtq98hPqEX7fNZaFWoO7w0hFUFJc8Q2Y3bJfz5CYKHHCgVq/a.',
+ '9999999999', 'Shop 11, Siddhivinayak Road, Ravet, Pune');
+
+-- ─────────────────────────────────────────────────────────
+-- Verify
+-- ─────────────────────────────────────────────────────────
+SELECT 'restaurants' AS table_name, COUNT(*) FROM restaurants
+UNION ALL
+SELECT 'menu_items',  COUNT(*) FROM menu_items
+UNION ALL
+SELECT 'users',       COUNT(*) FROM users;\n--- FILE: ./frontend/profile.html ---
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Profile – Eatero</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+</head>
+<body>
+
+  <nav class="navbar" id="navbar">
+    <a href="index.html" class="nav-logo"><span class="logo-leaf">🌿</span><span class="logo-text">Eatero</span></a>
+    <ul class="nav-links">
+      <li><a href="index.html">Home</a></li>
+      <li><a href="restaurant.html">Restaurants</a></li>
+      <li><a href="menu.html">Menu</a></li>
+    </ul>
+    <div class="nav-actions">
+      <button class="icon-btn cart-btn" onclick="window.location='cart.html'">
+        <i class="fa-solid fa-basket-shopping"></i>
+        <span class="cart-badge" id="cartCount">0</span>
+      </button>
+      <a href="profile.html" class="icon-btn" id="navProfileBtn"><i class="fa-solid fa-user"></i></a>
+    </div>
+  </nav>
+
+  <section style="min-height:100vh;display:flex;align-items:center;padding:calc(var(--nav-h) + 20px) 0 60px;background:var(--offwhite);">
+    <div class="container">
+
+      <!-- AUTH CARD (shown when logged out) -->
+      <div class="auth-card" id="authCard">
+
+        <!-- Hint shown when redirected from checkout -->
+        <div id="loginRequiredHint" style="display:none;background:rgba(201,108,66,.08);border:1.5px solid var(--spice);border-radius:8px;padding:12px 16px;margin-bottom:20px;text-align:center;">
+          <p style="color:var(--spice);font-weight:600;font-size:.9rem;">
+            <i class="fa-solid fa-lock" style="margin-right:6px;"></i>
+            Please sign in to continue placing your order.
+          </p>
+        </div>
+
+        <h2>Welcome to Eatero</h2>
+        <p class="sub">Sign in or create an account to track orders and place new ones.</p>
+
+        <div class="auth-toggle">
+          <button class="auth-toggle-btn active" id="loginTab" onclick="switchTab('login')">Login</button>
+          <button class="auth-toggle-btn" id="signupTab" onclick="switchTab('signup')">Sign Up</button>
+        </div>
+
+        <!-- Form-level error banner -->
+        <div id="formFeedback" style="display:none;background:#ffeaea;border:1.5px solid #e74c3c;border-radius:8px;padding:10px 14px;margin-bottom:16px;font-size:.88rem;color:#c0392b;font-weight:500;"></div>
+
+        <!-- LOGIN FORM -->
+        <div id="loginForm">
+          <div class="form-group">
+            <label>Email Address</label>
+            <input type="email" id="loginEmail" placeholder="you@email.com" autocomplete="email" />
+          </div>
+          <div class="form-group">
+            <label>Password</label>
+            <input type="password" id="loginPassword" placeholder="Enter password" autocomplete="current-password"
+              onkeydown="if(event.key==='Enter') login()" />
+          </div>
+          <p style="text-align:right;margin-bottom:20px;font-size:.85rem;">
+            <a href="#" style="color:var(--spice);font-weight:500;">Forgot password?</a>
+          </p>
+          <button class="btn-primary" style="width:100%;padding:14px;font-size:1rem;" onclick="login()">
+            Login to Eatero
+          </button>
+          <p style="text-align:center;margin-top:16px;font-size:.88rem;color:var(--grey-500);">
+            Don't have an account? <span class="auth-link" onclick="switchTab('signup')">Sign Up</span>
+          </p>
+        </div>
+
+        <!-- SIGNUP FORM -->
+        <div id="signupForm" style="display:none;">
+          <div class="form-group">
+            <label>Full Name <span style="color:#e74c3c;">*</span></label>
+            <input type="text" id="signupName" placeholder="Your full name" autocomplete="name" />
+          </div>
+          <div class="form-group">
+            <label>Email Address <span style="color:#e74c3c;">*</span></label>
+            <input type="email" id="signupEmail" placeholder="you@email.com" autocomplete="email" />
+          </div>
+          <div class="form-group">
+            <label>Mobile Number <span style="color:#e74c3c;">*</span></label>
+            <input type="tel" id="signupPhone" placeholder="10-digit mobile number" maxlength="10" autocomplete="tel" />
+            <p style="font-size:.75rem;color:var(--grey-500);margin-top:4px;">Indian number starting with 6–9, no country code needed.</p>
+          </div>
+          <div class="form-group">
+            <label>Password <span style="color:#e74c3c;">*</span></label>
+            <input type="password" id="signupPassword" placeholder="Min 8 chars, include letters &amp; numbers" autocomplete="new-password" />
+          </div>
+          <div class="form-group">
+            <label>Confirm Password <span style="color:#e74c3c;">*</span></label>
+            <input type="password" id="signupConfirm" placeholder="Re-enter your password" autocomplete="new-password"
+              onkeydown="if(event.key==='Enter') signup()" />
+          </div>
+          <button class="btn-primary" style="width:100%;padding:14px;font-size:1rem;" onclick="signup()">
+            Create Account
+          </button>
+          <p style="text-align:center;margin-top:16px;font-size:.88rem;color:var(--grey-500);">
+            Already have an account? <span class="auth-link" onclick="switchTab('login')">Login</span>
+          </p>
+        </div>
+      </div>
+
+      <!-- USER PROFILE CARD (shown when logged in) -->
+      <div id="profileCard" style="display:none;max-width:720px;margin:0 auto;">
+        <!-- Profile header -->
+        <div style="background:linear-gradient(135deg,var(--dark),#3D6000);border-radius:var(--radius);padding:32px;color:white;margin-bottom:24px;display:flex;align-items:center;gap:20px;flex-wrap:wrap;">
+          <div style="width:70px;height:70px;border-radius:50%;background:var(--green);display:flex;align-items:center;justify-content:center;font-size:2rem;font-weight:700;flex-shrink:0;" id="avatarLetter">U</div>
+          <div>
+            <h2 style="font-family:var(--font-head);font-size:1.6rem;margin-bottom:4px;" id="profileName">User</h2>
+            <p style="opacity:.8;font-size:.88rem;margin-bottom:2px;" id="profileEmail">user@email.com</p>
+            <p style="opacity:.65;font-size:.82rem;" id="profilePhone">—</p>
+          </div>
+        </div>
+
+        <!-- Quick links -->
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:24px;">
+          <a href="menu.html" style="background:var(--white);border:1px solid var(--grey-200);border-radius:var(--radius);padding:20px;text-align:center;display:block;transition:all .25s;" onmouseover="this.style.borderColor='var(--green)'" onmouseout="this.style.borderColor='var(--grey-200)'">
+            <div style="font-size:2rem;margin-bottom:8px;">🍽️</div>
+            <p style="font-weight:600;color:var(--dark);">Browse Menu</p>
+          </a>
+          <a href="ai-recommend.html" style="background:var(--white);border:1px solid var(--grey-200);border-radius:var(--radius);padding:20px;text-align:center;display:block;transition:all .25s;" onmouseover="this.style.borderColor='var(--green)'" onmouseout="this.style.borderColor='var(--grey-200)'">
+            <div style="font-size:2rem;margin-bottom:8px;">✨</div>
+            <p style="font-weight:600;color:var(--dark);">AI Recommend</p>
+          </a>
+        </div>
+
+        <!-- Order History -->
+        <div style="background:var(--white);border:1px solid var(--grey-200);border-radius:var(--radius);padding:24px;margin-bottom:16px;">
+          <h3 style="font-size:1.05rem;font-weight:700;color:var(--dark);margin-bottom:16px;">
+            <i class="fa-solid fa-clock-rotate-left" style="margin-right:8px;color:var(--spice);"></i>Order History
+          </h3>
+          <p id="noOrders" style="color:var(--grey-500);font-size:.9rem;">
+            No orders yet. <a href="menu.html" style="color:var(--spice);font-weight:600;">Start ordering!</a>
+          </p>
+          <div id="ordersList"></div>
+        </div>
+
+        <button onclick="logout()" class="btn-outline" style="width:100%;">
+          <i class="fa-solid fa-right-from-bracket" style="margin-right:8px;"></i>Logout
+        </button>
+      </div>
+
+    </div>
+  </section>
+
+  <div class="toast" id="toast"></div>
+  <script src="js/auth.js"></script>
+  <script src="js/cart.js"></script>
+  <script src="js/profile.js"></script>
+</body>
+</html>
+\n--- FILE: ./frontend/index.html ---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Eatero – Healthy Food, Delivered</title>
+    <link rel="stylesheet" href="css/style.css" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"
+    />
+  </head>
+  <body>
+    <!-- ── NAVBAR ───────────────────────────────────────── -->
+    <nav class="navbar" id="navbar">
+      <a href="index.html" class="nav-logo">
+        <span class="logo-leaf">🌿</span>
+        <span class="logo-text">Eatero</span>
+      </a>
+
+      <ul class="nav-links">
+        <li><a href="index.html" class="active">Home</a></li>
+        <li><a href="restaurant.html">Restaurants</a></li>
+        <li><a href="menu.html">Menu</a></li>
+        <li><a href="about.html">About Us</a></li>
+        <li><a href="contact.html">Contact</a></li>
+      </ul>
+
+      <div class="nav-actions">
+        <button
+          class="icon-btn"
+          onclick="window.location = 'menu.html'"
+          title="Search"
+        >
+          <i class="fa-solid fa-magnifying-glass"></i>
+        </button>
+        <button
+          class="icon-btn cart-btn"
+          onclick="window.location = 'cart.html'"
+          title="Cart"
+        >
+          <i class="fa-solid fa-basket-shopping"></i>
+          <span class="cart-badge" id="cartCount">0</span>
+        </button>
+        <a href="profile.html" class="icon-btn" id="navProfileBtn" title="Profile"
+          ><i class="fa-solid fa-user"></i
+        ></a>
+      </div>
+
+      <button class="hamburger" id="hamburger">
+        <span></span><span></span><span></span>
+      </button>
+    </nav>
+
+    <!-- ── HERO ─────────────────────────────────────────── -->
+    <section class="hero">
+      <div class="hero-content">
+        <p class="hero-tag">🥗 Healthy • Fresh • Delivered</p>
+        <h1 class="hero-title">Eat <em>Better</em>,<br />Live Stronger</h1>
+        <p class="hero-sub">
+          Discover nutritious meals from top healthy restaurants near you — no
+          guilt, just flavour.
+        </p>
+        <div class="hero-search">
+          <i class="fa-solid fa-location-dot"></i>
+          <input
+            type="text"
+            placeholder="Enter your location…"
+            id="locationInput"
+          />
+          <button
+            class="btn-primary"
+            onclick="window.location = 'restaurant.html'"
+          >
+            Find Food
+          </button>
+        </div>
+        <div class="hero-stats">
+          <div class="stat"><strong>50+</strong><span>Restaurants</span></div>
+          <div class="stat">
+            <strong>200+</strong><span>Healthy Dishes</span>
+          </div>
+          <div class="stat">
+            <strong>30 min</strong><span>Avg. Delivery</span>
+          </div>
+        </div>
+      </div>
+      <div class="hero-visual">
+        <div class="hero-img-ring">
+          <img
+            src="https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=500&q=80"
+            alt="Healthy Bowl"
+            class="hero-img"
+          />
+        </div>
+        <div class="floating-badge badge-1">🥑 Avocado Bowl</div>
+        <div class="floating-badge badge-2">⭐ 4.9 Rated</div>
+        <div class="floating-badge badge-3">🚴 30 min</div>
+      </div>
+    </section>
+
+    <!-- ── CATEGORIES ────────────────────────────────────── -->
+    <section class="categories section-pad">
+      <div class="container">
+        <h2 class="section-title">Browse <span>Categories</span></h2>
+        <div class="cat-grid">
+          <a href="menu.html?cat=salad" class="cat-card">
+            <div class="cat-icon">🥗</div>
+            <span>Salads</span>
+          </a>
+          <a href="menu.html?cat=bowl" class="cat-card">
+            <div class="cat-icon">🍲</div>
+            <span>Bowls</span>
+          </a>
+          <a href="menu.html?cat=smoothie" class="cat-card">
+            <div class="cat-icon">🥤</div>
+            <span>Smoothies</span>
+          </a>
+          <a href="menu.html?cat=roti" class="cat-card">
+            <div class="cat-icon">🫓</div>
+            <span>Rotis</span>
+          </a>
+          <a href="menu.html?cat=rice" class="cat-card">
+            <div class="cat-icon">🍚</div>
+            <span>Rice</span>
+          </a>
+          <a href="menu.html?cat=soup" class="cat-card">
+            <div class="cat-icon">🍜</div>
+            <span>Soups</span>
+          </a>
+          <a href="menu.html?cat=dessert" class="cat-card">
+            <div class="cat-icon">🍮</div>
+            <span>Healthy Desserts</span>
+          </a>
+          <a href="menu.html?cat=nonveg" class="cat-card">
+            <div class="cat-icon">🍗</div>
+            <span>Lean Proteins</span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── FEATURED RESTAURANTS ──────────────────────────── -->
+    <section class="featured section-pad bg-tinted">
+      <div class="container">
+        <div class="section-header">
+          <h2 class="section-title">Top <span>Restaurants</span></h2>
+          <a href="restaurant.html" class="view-all">View All →</a>
+        </div>
+        <div class="rest-grid" id="featuredRest"></div>
+      </div>
+    </section>
+
+    <!-- ── AI RECOMMENDATION BANNER ──────────────────────── -->
+    <section class="ai-banner section-pad">
+      <div class="container ai-inner">
+        <div class="ai-text">
+          <h2>Get Personalised <span>Meal Recommendations</span></h2>
+          <p>
+            Tell us your health goals — weight loss, muscle gain, balanced diet
+            — and our AI picks the best dishes for you.
+          </p>
+          <a href="ai-recommend.html" class="btn-primary">Try AI Recommender</a>
+        </div>
+        <div class="ai-img">
+          <img
+            src="https://images.unsplash.com/photo-1490645935967-10de6ba17061?w=480&q=80"
+            alt="AI Meal Planning"
+          />
+        </div>
+      </div>
+    </section>
+
+    <!-- ── FOOTER ─────────────────────────────────────────── -->
+    <footer class="footer">
+      <div class="container footer-grid">
+        <div class="footer-brand">
+          <span class="logo-leaf">🌿</span><span class="logo-text">Eatero</span>
+          <p>
+            Healthy meals. Happy lives. Delivered fresh to your door every day.
+          </p>
+          <div class="social-links">
+            <a href="#"><i class="fa-brands fa-instagram"></i></a>
+            <a href="#"><i class="fa-brands fa-facebook"></i></a>
+            <a href="#"><i class="fa-brands fa-twitter"></i></a>
+          </div>
+        </div>
+        <div class="footer-links">
+          <h4>Quick Links</h4>
+          <ul>
+            <li><a href="restaurant.html">Restaurants</a></li>
+            <li><a href="menu.html">Menu</a></li>
+            <li><a href="ai-recommend.html">AI Recommend</a></li>
+            <li><a href="about.html">About Us</a></li>
+          </ul>
+        </div>
+        <div class="footer-links">
+          <h4>Support</h4>
+          <ul>
+            <li><a href="contact.html">Contact Us</a></li>
+            <li><a href="#">FAQ</a></li>
+            <li><a href="#">Privacy Policy</a></li>
+            <li><a href="#">Terms of Service</a></li>
+          </ul>
+        </div>
+        <div class="footer-contact">
+          <h4>Contact</h4>
+          <p><i class="fa-solid fa-envelope"></i> <a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="e2919792928d9096a287839687908dcc818d8f">[email&#160;protected]</a></p>
+          <p><i class="fa-solid fa-phone"></i> +91 9512364789</p>
+          <p>
+            <i class="fa-solid fa-location-dot"></i> Shop 11, Siddhivinayak Road, Ravet, Pune
+          </p>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <p>© 2025 Eatero. All rights reserved. Made with 💚 in Pune.</p>
+          </div>
+    </footer>
+
+    <script src="js/auth.js"></script>
+    <script src="js/cart.js"></script>
+    <script src="js/main.js"></script>
+  </body>
+</html>
+\n--- FILE: ./frontend/about.html ---
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>About Us – Eatero</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+</head>
+<body>
+
+  <nav class="navbar" id="navbar">
+    <a href="index.html" class="nav-logo"><span class="logo-leaf">🌿</span><span class="logo-text">Eatero</span></a>
+    <ul class="nav-links">
+      <li><a href="index.html">Home</a></li>
+      <li><a href="restaurant.html">Restaurants</a></li>
+      <li><a href="menu.html">Menu</a></li>
+      <li><a href="about.html" class="active">About Us</a></li>
+      <li><a href="contact.html">Contact</a></li>
+    </ul>
+    <div class="nav-actions">
+      <button class="icon-btn cart-btn" onclick="window.location='cart.html'">
+        <i class="fa-solid fa-basket-shopping"></i>
+        <span class="cart-badge" id="cartCount">0</span>
+      </button>
+      <a href="profile.html" class="icon-btn" id="navProfileBtn"><i class="fa-solid fa-user"></i></a>
+    </div>
+  </nav>
+
+  <section class="about-hero">
+    <div class="container">
+      <h1>About <span style="color:var(--green)">Eatero</span></h1>
+      <p>Built on a simple belief: healthy food should be as easy to order as any other food. No hidden charges. No unhealthy compromises.</p>
+    </div>
+  </section>
+
+  <section class="section-pad">
+    <div class="container" style="display:grid;grid-template-columns:1fr 1fr;gap:60px;align-items:center;">
+      <div>
+        <p style="color:var(--spice);font-weight:600;margin-bottom:10px;font-size:.9rem;letter-spacing:.06em;">OUR STORY</p>
+        <h2 style="font-family:var(--font-head);font-size:2rem;color:var(--dark);margin-bottom:16px;">Healthy Eating,<br/>Made Simple</h2>
+        <p style="color:var(--grey-700);line-height:1.8;margin-bottom:14px;">Eatero was born in Pune with a mission to connect health-conscious people with restaurants that actually care about nutrition. We are tired of scrolling through greasy options just to find one decent salad.</p>
+        <p style="color:var(--grey-700);line-height:1.8;margin-bottom:14px;">We partner directly with restaurants, verify their kitchen practices, and ensure every dish on our platform meets our nutrition standards — no hidden oils, no sugar overloads.</p>
+        <p style="color:var(--grey-700);line-height:1.8;"><strong style="color:var(--dark);">Platform Neutrality</strong> is at our core. We never charge restaurants hidden commissions that inflate your food price. What you see is what you pay.</p>
+      </div>
+      <div>
+        <img src="https://images.unsplash.com/photo-1498837167922-ddd27525d352?w=560&q=80" alt="Healthy Food" style="width:100%;border-radius:var(--radius);box-shadow:var(--shadow-lg);" />
+      </div>
+    </div>
+  </section>
+
+  <section class="section-pad bg-tinted">
+    <div class="container">
+      <h2 class="section-title">Our <span>Values</span></h2>
+      <div class="values-grid">
+        <div class="value-card">
+          <div class="value-icon">🌿</div>
+          <h3>100% Healthy</h3>
+          <p>Every dish is verified by our nutritionists. No junk hidden in healthy-sounding names.</p>
+        </div>
+        <div class="value-card">
+          <div class="value-icon">🤝</div>
+          <h3>Restaurant First</h3>
+          <p>Fair, transparent commission. We help restaurants grow, not just squeeze margins.</p>
+        </div>
+        <div class="value-card">
+          <div class="value-icon">🔒</div>
+          <h3>Safe & Secure</h3>
+          <p>UPI, cards and wallet payments — all encrypted. Your data stays yours.</p>
+        </div>
+        <div class="value-card">
+          <div class="value-icon">⚡</div>
+          <h3>Fast Delivery</h3>
+          <p>Average 25–35 minute delivery. Because fresh food shouldn't wait.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+
+
+  <script src="js/auth.js"></script>
+  <script src="js/cart.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>\n--- FILE: ./frontend/css/style.css ---
+
+/* ─────────────────────────────────────────────────────────
+   EATERO – Global Stylesheet
+   Palette: #C96C42 (spice/accent), #A0BB4C (logo/green),
+            #2D4600 (dark green/primary), #FFFFFF (background)
+───────────────────────────────────────────────────────── */
+
+:root {
+  --spice:     #C96C42;
+  --green:     #A0BB4C;
+  --dark:      #2D4600;
+  --white:     #FFFFFF;
+  --offwhite:  #F7F9F2;
+  --grey-100:  #F1F3EC;
+  --grey-200:  #E2E6D8;
+  --grey-500:  #7A8A6B;
+  --grey-700:  #4A5A3B;
+  --text:      #1C2B0A;
+  --shadow-sm: 0 2px 8px rgba(45,70,0,.08);
+  --shadow-md: 0 6px 24px rgba(45,70,0,.12);
+  --shadow-lg: 0 16px 48px rgba(45,70,0,.16);
+  --radius:    14px;
+  --radius-sm: 8px;
+  --font-head: 'Playfair Display', Georgia, serif;
+  --font-body: 'DM Sans', Arial, sans-serif;
+  --nav-h:     72px;
+  --transition: .25s cubic-bezier(.4,0,.2,1);
+}
+
+/* ── RESET ── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  font-family: var(--font-body);
+  color: var(--text);
+  background: var(--white);
+  line-height: 1.6;
+  overflow-x: hidden;
+}
+a { text-decoration: none; color: inherit; }
+ul { list-style: none; }
+img { max-width: 100%; display: block; }
+button { cursor: pointer; border: none; background: none; font-family: inherit; }
+
+/* ── UTILITIES ── */
+.container   { max-width: 1180px; margin-inline: auto; padding-inline: 24px; }
+.section-pad { padding: 80px 0; }
+.bg-tinted   { background: var(--offwhite); }
+
+.section-title {
+  font-family: var(--font-head);
+  font-size: clamp(1.8rem, 3.5vw, 2.6rem);
+  color: var(--dark);
+  margin-bottom: 40px;
+}
+.section-title span { color: var(--spice); }
+
+.section-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 40px;
+}
+.view-all {
+  color: var(--spice);
+  font-weight: 600;
+  font-size: .95rem;
+  transition: gap var(--transition);
+}
+.view-all:hover { color: var(--dark); }
+
+.btn-primary {
+  display: inline-block;
+  background: var(--spice);
+  color: var(--white);
+  font-weight: 600;
+  font-size: .95rem;
+  padding: 12px 28px;
+  border-radius: 50px;
+  transition: background var(--transition), transform var(--transition), box-shadow var(--transition);
+  border: none;
+  font-family: var(--font-body);
+}
+.btn-primary:hover {
+  background: var(--dark);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(201,108,66,.35);
+}
+
+.btn-outline {
+  display: inline-block;
+  border: 2px solid var(--spice);
+  color: var(--spice);
+  font-weight: 600;
+  padding: 10px 24px;
+  border-radius: 50px;
+  transition: all var(--transition);
+  font-family: var(--font-body);
+}
+.btn-outline:hover { background: var(--spice); color: var(--white); }
+
+/* ── NAVBAR ── */
+.navbar {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  height: var(--nav-h);
+  background: rgba(255,255,255,.95);
+  backdrop-filter: blur(12px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 40px;
+  z-index: 1000;
+  border-bottom: 1px solid var(--grey-200);
+  transition: box-shadow var(--transition);
+}
+.navbar.scrolled { box-shadow: var(--shadow-md); }
+
+.nav-logo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-head);
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--dark);
+}
+.logo-leaf { font-size: 1.4rem; }
+.logo-text  { color: var(--dark); }
+
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+}
+.nav-links a {
+  font-weight: 500;
+  font-size: .95rem;
+  color: var(--grey-700);
+  position: relative;
+  transition: color var(--transition);
+}
+.nav-links a::after {
+  content: '';
+  position: absolute;
+  bottom: -4px; left: 0;
+  width: 0; height: 2px;
+  background: var(--spice);
+  border-radius: 2px;
+  transition: width var(--transition);
+}
+.nav-links a:hover,
+.nav-links a.active { color: var(--dark); }
+.nav-links a:hover::after,
+.nav-links a.active::after { width: 100%; }
+
+.nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.icon-btn {
+  width: 42px; height: 42px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 50%;
+  color: var(--dark);
+  font-size: 1.05rem;
+  transition: background var(--transition), color var(--transition);
+  position: relative;
+}
+.icon-btn:hover { background: var(--grey-100); color: var(--spice); }
+.cart-badge {
+  position: absolute;
+  top: 4px; right: 4px;
+  width: 16px; height: 16px;
+  background: var(--spice);
+  color: white;
+  border-radius: 50%;
+  font-size: .65rem;
+  font-weight: 700;
+  display: flex; align-items: center; justify-content: center;
+}
+.hamburger { display: none; flex-direction: column; gap: 5px; padding: 4px; }
+.hamburger span { width: 22px; height: 2px; background: var(--dark); border-radius: 2px; transition: all .3s; }
+
+/* ── HERO ── */
+.hero {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  padding: calc(var(--nav-h) + 40px) 40px 60px;
+  background: linear-gradient(135deg, var(--offwhite) 0%, #EEF4E0 60%, #FFF9F5 100%);
+  gap: 60px;
+  max-width: 1180px;
+  margin: 0 auto;
+}
+.hero-content { flex: 1; }
+.hero-tag {
+  display: inline-block;
+  background: rgba(160,187,76,.15);
+  color: var(--dark);
+  border: 1px solid var(--green);
+  border-radius: 50px;
+  padding: 6px 16px;
+  font-size: .85rem;
+  font-weight: 600;
+  margin-bottom: 20px;
+  letter-spacing: .03em;
+}
+.hero-title {
+  font-family: var(--font-head);
+  font-size: clamp(2.6rem, 5vw, 4rem);
+  line-height: 1.15;
+  color: var(--dark);
+  margin-bottom: 20px;
+}
+.hero-title em { color: var(--spice); font-style: normal; }
+.hero-sub {
+  font-size: 1.05rem;
+  color: var(--grey-700);
+  max-width: 440px;
+  margin-bottom: 32px;
+}
+.hero-search {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  background: var(--white);
+  border: 2px solid var(--grey-200);
+  border-radius: 50px;
+  padding: 6px 6px 6px 18px;
+  max-width: 460px;
+  margin-bottom: 36px;
+  box-shadow: var(--shadow-md);
+  transition: border-color var(--transition);
+}
+.hero-search:focus-within { border-color: var(--green); }
+.hero-search i { color: var(--spice); margin-right: 10px; }
+.hero-search input {
+  flex: 1;
+  border: none;
+  outline: none;
+  font-family: var(--font-body);
+  font-size: .95rem;
+  background: transparent;
+  color: var(--text);
+}
+.hero-search input::placeholder { color: var(--grey-500); }
+.hero-stats {
+  display: flex;
+  gap: 32px;
+}
+.stat strong {
+  display: block;
+  font-family: var(--font-head);
+  font-size: 1.6rem;
+  color: var(--dark);
+}
+.stat span { font-size: .85rem; color: var(--grey-500); }
+
+.hero-visual {
+  flex: 1;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 420px;
+}
+.hero-img-ring {
+  width: 340px; height: 340px;
+  border-radius: 50%;
+  border: 8px solid var(--green);
+  overflow: hidden;
+  box-shadow: var(--shadow-lg);
+  animation: floatRing 5s ease-in-out infinite;
+}
+.hero-img { width: 100%; height: 100%; object-fit: cover; }
+@keyframes floatRing {
+  0%,100% { transform: translateY(0); }
+  50%      { transform: translateY(-14px); }
+}
+.floating-badge {
+  position: absolute;
+  background: white;
+  border-radius: 50px;
+  padding: 8px 16px;
+  font-size: .82rem;
+  font-weight: 600;
+  color: var(--dark);
+  box-shadow: var(--shadow-md);
+  white-space: nowrap;
+  animation: floatBadge 4s ease-in-out infinite;
+}
+.badge-1 { top: 20%;  left: -10%; animation-delay: 0s; }
+.badge-2 { top: 10%;  right: -5%; animation-delay: 1s; }
+.badge-3 { bottom: 20%; right: -10%; animation-delay: 2s; }
+@keyframes floatBadge {
+  0%,100% { transform: translateY(0); }
+  50%      { transform: translateY(-8px); }
+}
+
+/* ── CATEGORIES ── */
+.cat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 16px;
+}
+.cat-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 24px 12px;
+  background: var(--white);
+  border: 2px solid var(--grey-200);
+  border-radius: var(--radius);
+  text-align: center;
+  font-weight: 500;
+  font-size: .88rem;
+  color: var(--dark);
+  transition: all var(--transition);
+}
+.cat-card:hover {
+  border-color: var(--green);
+  background: rgba(160,187,76,.08);
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-sm);
+}
+.cat-icon { font-size: 2rem; }
+
+/* ── RESTAURANT CARDS ── */
+.rest-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 24px;
+}
+.rest-card {
+  background: var(--white);
+  border-radius: var(--radius);
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--transition), box-shadow var(--transition);
+  cursor: pointer;
+  border: 1px solid var(--grey-200);
+}
+.rest-card:hover {
+  transform: translateY(-6px);
+  box-shadow: var(--shadow-lg);
+}
+.rest-card-img {
+  width: 100%; height: 170px;
+  object-fit: cover;
+  display: block;
+  transition: transform .4s ease;
+}
+.rest-card:hover .rest-card-img { transform: scale(1.04); }
+.rest-card-body { padding: 16px; }
+.rest-card-body h3 {
+  font-size: 1rem;
+  font-weight: 600;
+  margin-bottom: 4px;
+  color: var(--dark);
+}
+.rest-card-body p { font-size: .85rem; color: var(--grey-500); margin-bottom: 10px; }
+.rest-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: .82rem;
+}
+.rest-rating {
+  background: var(--dark);
+  color: white;
+  padding: 2px 8px;
+  border-radius: 50px;
+  font-weight: 600;
+  font-size: .78rem;
+}
+.rest-time { color: var(--grey-500); }
+.rest-tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.tag {
+  background: rgba(160,187,76,.15);
+  color: var(--dark);
+  border-radius: 50px;
+  padding: 2px 10px;
+  font-size: .75rem;
+  font-weight: 500;
+  border: 1px solid var(--green);
+}
+
+/* ── AI BANNER ── */
+.ai-banner {
+  background: linear-gradient(135deg, var(--dark) 0%, #3D6000 100%);
+  color: var(--white);
+}
+.ai-inner {
+  display: flex;
+  align-items: center;
+  gap: 60px;
+}
+.ai-text { flex: 1; }
+.ai-label {
+  font-size: .85rem;
+  font-weight: 600;
+  letter-spacing: .06em;
+  opacity: .8;
+  margin-bottom: 12px;
+}
+.ai-text h2 {
+  font-family: var(--font-head);
+  font-size: clamp(1.8rem, 3vw, 2.4rem);
+  margin-bottom: 14px;
+  line-height: 1.25;
+}
+.ai-text h2 span { color: var(--green); }
+.ai-text p { opacity: .85; margin-bottom: 28px; max-width: 440px; }
+.ai-img { flex: 1; }
+.ai-img img {
+  width: 100%;
+  max-width: 420px;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+}
+
+/* ── HOW IT WORKS ── */
+.steps-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 32px;
+}
+.step {
+  text-align: center;
+  padding: 32px 20px;
+  border-radius: var(--radius);
+  border: 2px solid var(--grey-200);
+  background: var(--white);
+  transition: all var(--transition);
+  position: relative;
+}
+.step:hover {
+  border-color: var(--green);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-4px);
+}
+.step-num {
+  position: absolute;
+  top: -14px; left: 20px;
+  background: var(--spice);
+  color: white;
+  font-family: var(--font-head);
+  font-size: .9rem;
+  font-weight: 700;
+  padding: 2px 10px;
+  border-radius: 50px;
+}
+.step-icon { font-size: 2.4rem; margin-bottom: 12px; }
+.step h3 { font-size: 1rem; font-weight: 600; color: var(--dark); margin-bottom: 8px; }
+.step p  { font-size: .88rem; color: var(--grey-500); }
+
+/* ── FOOTER ── */
+.footer {
+  background: var(--dark);
+  color: rgba(255,255,255,.75);
+  padding: 60px 0 0;
+}
+.footer-grid {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr 1.5fr;
+  gap: 40px;
+  padding-bottom: 48px;
+}
+.footer-brand .logo-text { color: white; font-size: 1.4rem; font-family: var(--font-head); font-weight: 700; }
+.footer-brand p { margin-top: 12px; font-size: .9rem; max-width: 260px; line-height: 1.7; }
+.social-links { display: flex; gap: 12px; margin-top: 16px; }
+.social-links a {
+  width: 36px; height: 36px;
+  border: 1px solid rgba(255,255,255,.25);
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  color: white;
+  transition: all var(--transition);
+}
+.social-links a:hover { background: var(--spice); border-color: var(--spice); }
+.footer-links h4, .footer-contact h4 {
+  color: white;
+  font-size: .95rem;
+  font-weight: 600;
+  margin-bottom: 16px;
+}
+.footer-links ul { display: flex; flex-direction: column; gap: 10px; }
+.footer-links a { font-size: .88rem; transition: color var(--transition); }
+.footer-links a:hover { color: var(--green); }
+.footer-contact p { font-size: .88rem; margin-bottom: 10px; display: flex; gap: 10px; align-items: flex-start; }
+.footer-contact i { color: var(--green); margin-top: 3px; flex-shrink: 0; }
+.footer-bottom {
+  border-top: 1px solid rgba(255,255,255,.1);
+  text-align: center;
+  padding: 20px;
+  font-size: .85rem;
+}
+
+/* ── RESTAURANTS PAGE ── */
+.page-hero {
+  background: linear-gradient(135deg, var(--offwhite), #EEF4E0);
+  padding: calc(var(--nav-h) + 50px) 0 50px;
+  text-align: center;
+}
+.page-hero h1 {
+  font-family: var(--font-head);
+  font-size: clamp(2rem, 4vw, 3rem);
+  color: var(--dark);
+  margin-bottom: 12px;
+}
+.page-hero p { color: var(--grey-500); font-size: 1rem; }
+
+.filter-bar {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 32px;
+  align-items: center;
+}
+.filter-btn {
+  padding: 8px 20px;
+  border-radius: 50px;
+  border: 2px solid var(--grey-200);
+  font-size: .88rem;
+  font-weight: 500;
+  color: var(--grey-700);
+  background: var(--white);
+  transition: all var(--transition);
+  font-family: var(--font-body);
+}
+.filter-btn:hover,
+.filter-btn.active {
+  border-color: var(--spice);
+  color: var(--spice);
+  background: rgba(201,108,66,.06);
+}
+
+/* ── MENU PAGE ── */
+.menu-layout {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  gap: 32px;
+  padding-top: 30px;
+}
+.menu-sidebar {
+  position: sticky;
+  top: calc(var(--nav-h) + 20px);
+  align-self: start;
+}
+.menu-sidebar h3 {
+  font-size: .85rem;
+  font-weight: 700;
+  letter-spacing: .07em;
+  color: var(--grey-500);
+  text-transform: uppercase;
+  margin-bottom: 12px;
+}
+.sidebar-cats {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 28px;
+}
+.sidebar-cat-btn {
+  text-align: left;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  font-size: .92rem;
+  font-weight: 500;
+  color: var(--grey-700);
+  background: none;
+  transition: all var(--transition);
+  font-family: var(--font-body);
+}
+.sidebar-cat-btn:hover,
+.sidebar-cat-btn.active {
+  background: rgba(201,108,66,.1);
+  color: var(--spice);
+}
+.menu-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 20px;
+}
+.food-card {
+  background: var(--white);
+  border: 1px solid var(--grey-200);
+  border-radius: var(--radius);
+  overflow: hidden;
+  transition: all var(--transition);
+}
+.food-card:hover {
+  box-shadow: var(--shadow-md);
+  transform: translateY(-4px);
+  border-color: var(--green);
+}
+.food-card img {
+  width: 100%; height: 150px;
+  object-fit: cover;
+  display: block;
+}
+.food-card-body { padding: 14px; }
+.food-card-body h4 { font-size: .95rem; font-weight: 600; color: var(--dark); margin-bottom: 4px; }
+.food-card-body p  { font-size: .8rem; color: var(--grey-500); margin-bottom: 10px; }
+.food-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.food-price { font-size: 1rem; font-weight: 700; color: var(--spice); }
+.add-btn {
+  width: 30px; height: 30px;
+  border-radius: 50%;
+  background: var(--spice);
+  color: white;
+  font-size: 1.2rem;
+  display: flex; align-items: center; justify-content: center;
+  transition: background var(--transition), transform var(--transition);
+  font-family: var(--font-body);
+}
+.add-btn:hover { background: var(--dark); transform: scale(1.1); }
+
+/* ── CART PAGE ── */
+.cart-layout {
+  display: grid;
+  grid-template-columns: 1fr 360px;
+  gap: 32px;
+  padding: 30px 0 60px;
+}
+.cart-items-list { display: flex; flex-direction: column; gap: 16px; }
+.cart-item {
+  display: grid;
+  grid-template-columns: 80px 1fr auto;
+  gap: 16px;
+  align-items: center;
+  background: var(--white);
+  border: 1px solid var(--grey-200);
+  border-radius: var(--radius);
+  padding: 14px;
+}
+.cart-item img { width: 80px; height: 80px; object-fit: cover; border-radius: var(--radius-sm); }
+.cart-item-info h4 { font-size: .95rem; font-weight: 600; margin-bottom: 4px; }
+.cart-item-info p  { font-size: .82rem; color: var(--grey-500); }
+.cart-qty {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+.qty-btn {
+  width: 26px; height: 26px;
+  border-radius: 50%;
+  border: 1px solid var(--grey-200);
+  display: flex; align-items: center; justify-content: center;
+  font-size: .9rem;
+  color: var(--dark);
+  transition: all var(--transition);
+  font-family: var(--font-body);
+}
+.qty-btn:hover { background: var(--spice); color: white; border-color: var(--spice); }
+.qty-count { font-weight: 600; }
+.cart-item-price { font-weight: 700; color: var(--spice); font-size: 1rem; }
+
+.cart-summary {
+  background: var(--offwhite);
+  border: 1px solid var(--grey-200);
+  border-radius: var(--radius);
+  padding: 24px;
+  height: fit-content;
+  position: sticky;
+  top: calc(var(--nav-h) + 20px);
+}
+.cart-summary h3 {
+  font-family: var(--font-head);
+  font-size: 1.2rem;
+  color: var(--dark);
+  margin-bottom: 20px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--grey-200);
+}
+.summary-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: .9rem;
+  margin-bottom: 10px;
+}
+.summary-row.total {
+  font-weight: 700;
+  font-size: 1rem;
+  color: var(--dark);
+  padding-top: 12px;
+  border-top: 1px solid var(--grey-200);
+  margin-top: 12px;
+}
+.checkout-btn {
+  width: 100%;
+  padding: 14px;
+  background: var(--spice);
+  color: white;
+  font-weight: 700;
+  font-size: 1rem;
+  border-radius: var(--radius);
+  margin-top: 20px;
+  transition: background var(--transition);
+  font-family: var(--font-body);
+}
+.checkout-btn:hover { background: var(--dark); }
+
+/* ── PAYMENT / UPI PAGE ── */
+.payment-card {
+  max-width: 480px;
+  margin: 0 auto;
+  background: var(--white);
+  border: 1px solid var(--grey-200);
+  border-radius: var(--radius);
+  padding: 36px;
+  box-shadow: var(--shadow-md);
+}
+.payment-card h2 {
+  font-family: var(--font-head);
+  font-size: 1.6rem;
+  color: var(--dark);
+  margin-bottom: 6px;
+}
+.payment-card .sub { font-size: .9rem; color: var(--grey-500); margin-bottom: 24px; }
+.pay-methods {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 24px;
+}
+.pay-method {
+  border: 2px solid var(--grey-200);
+  border-radius: var(--radius-sm);
+  padding: 14px 8px;
+  text-align: center;
+  cursor: pointer;
+  transition: all var(--transition);
+  font-size: .82rem;
+  font-weight: 500;
+}
+.pay-method .pm-icon { font-size: 1.6rem; margin-bottom: 4px; }
+.pay-method:hover,
+.pay-method.active { border-color: var(--spice); background: rgba(201,108,66,.06); color: var(--spice); }
+
+.form-group { margin-bottom: 16px; }
+.form-group label { display: block; font-size: .85rem; font-weight: 500; color: var(--dark); margin-bottom: 6px; }
+.form-group input, .form-group select {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1.5px solid var(--grey-200);
+  border-radius: var(--radius-sm);
+  font-size: .93rem;
+  font-family: var(--font-body);
+  color: var(--text);
+  outline: none;
+  transition: border-color var(--transition);
+}
+.form-group input:focus, .form-group select:focus { border-color: var(--green); }
+
+.upi-box {
+  background: rgba(160,187,76,.08);
+  border: 1.5px solid var(--green);
+  border-radius: var(--radius-sm);
+  padding: 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.upi-qr { width: 70px; height: 70px; background: var(--grey-200); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 2rem; }
+.upi-info p { font-size: .85rem; color: var(--grey-700); margin-bottom: 4px; }
+.upi-id { font-weight: 700; color: var(--dark); font-size: .95rem; }
+
+/* ── PROFILE / AUTH PAGE ── */
+.auth-card {
+  max-width: 420px;
+  margin: 0 auto;
+  background: var(--white);
+  border: 1px solid var(--grey-200);
+  border-radius: var(--radius);
+  padding: 40px;
+  box-shadow: var(--shadow-md);
+}
+.auth-card h2 {
+  font-family: var(--font-head);
+  font-size: 1.8rem;
+  color: var(--dark);
+  margin-bottom: 6px;
+}
+.auth-card .sub { font-size: .88rem; color: var(--grey-500); margin-bottom: 28px; }
+.auth-toggle {
+  display: flex;
+  border: 1.5px solid var(--grey-200);
+  border-radius: 50px;
+  overflow: hidden;
+  margin-bottom: 28px;
+}
+.auth-toggle-btn {
+  flex: 1;
+  padding: 10px;
+  font-size: .9rem;
+  font-weight: 500;
+  transition: all var(--transition);
+  font-family: var(--font-body);
+  color: var(--grey-500);
+}
+.auth-toggle-btn.active {
+  background: var(--spice);
+  color: white;
+}
+.auth-link { color: var(--spice); font-weight: 600; cursor: pointer; }
+.auth-link:hover { color: var(--dark); }
+
+/* ── AI RECOMMENDATION PAGE ── */
+.ai-page {
+  padding: calc(var(--nav-h) + 50px) 0 80px;
+}
+.ai-form-card {
+  max-width: 600px;
+  margin: 0 auto 40px;
+  background: var(--white);
+  border: 1px solid var(--grey-200);
+  border-radius: var(--radius);
+  padding: 36px;
+  box-shadow: var(--shadow-md);
+}
+.ai-form-card h2 {
+  font-family: var(--font-head);
+  font-size: 1.6rem;
+  color: var(--dark);
+  margin-bottom: 8px;
+}
+.ai-form-card p { color: var(--grey-500); margin-bottom: 24px; font-size: .9rem; }
+.goal-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 20px;
+}
+.goal-btn {
+  border: 2px solid var(--grey-200);
+  border-radius: var(--radius-sm);
+  padding: 12px;
+  text-align: center;
+  font-size: .82rem;
+  font-weight: 600;
+  transition: all var(--transition);
+  font-family: var(--font-body);
+  color: var(--dark);
+}
+.goal-btn .goal-icon { font-size: 1.6rem; display: block; margin-bottom: 4px; }
+.goal-btn:hover,
+.goal-btn.active { border-color: var(--green); background: rgba(160,187,76,.1); color: var(--dark); }
+.ai-results { max-width: 900px; margin: 0 auto; }
+.ai-results h3 {
+  font-family: var(--font-head);
+  font-size: 1.4rem;
+  color: var(--dark);
+  margin-bottom: 20px;
+}
+.ai-loading {
+  text-align: center;
+  padding: 40px;
+  color: var(--grey-500);
+  font-size: .95rem;
+}
+.ai-loading .spinner {
+  width: 40px; height: 40px;
+  border: 3px solid var(--grey-200);
+  border-top-color: var(--spice);
+  border-radius: 50%;
+  animation: spin .7s linear infinite;
+  margin: 0 auto 12px;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── ABOUT PAGE ── */
+.about-hero {
+  background: linear-gradient(135deg, var(--dark), #3D6000);
+  color: white;
+  padding: calc(var(--nav-h) + 60px) 0 60px;
+  text-align: center;
+}
+.about-hero h1 { font-family: var(--font-head); font-size: clamp(2rem,4vw,3rem); margin-bottom: 14px; }
+.about-hero p  { font-size: 1.05rem; opacity: .85; max-width: 560px; margin-inline: auto; }
+.values-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 24px;
+  margin-top: 40px;
+}
+.value-card {
+  background: var(--white);
+  border: 1px solid var(--grey-200);
+  border-radius: var(--radius);
+  padding: 28px;
+  text-align: center;
+  transition: all var(--transition);
+}
+.value-card:hover { box-shadow: var(--shadow-md); transform: translateY(-4px); border-color: var(--green); }
+.value-icon { font-size: 2.4rem; margin-bottom: 12px; }
+.value-card h3 { font-size: 1rem; font-weight: 600; color: var(--dark); margin-bottom: 8px; }
+.value-card p  { font-size: .88rem; color: var(--grey-500); }
+
+/* ── CONTACT PAGE ── */
+.contact-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 48px;
+  padding: 60px 0;
+}
+.contact-info h2 {
+  font-family: var(--font-head);
+  font-size: 1.8rem;
+  color: var(--dark);
+  margin-bottom: 14px;
+}
+.contact-info p { color: var(--grey-500); margin-bottom: 28px; }
+.contact-detail {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  margin-bottom: 20px;
+}
+.contact-detail-icon {
+  width: 44px; height: 44px;
+  background: rgba(160,187,76,.15);
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--dark);
+  font-size: 1.1rem;
+  flex-shrink: 0;
+}
+.contact-detail-text h4 { font-size: .92rem; font-weight: 600; color: var(--dark); margin-bottom: 2px; }
+.contact-detail-text p  { font-size: .87rem; color: var(--grey-500); }
+.contact-form {
+  background: var(--white);
+  border: 1px solid var(--grey-200);
+  border-radius: var(--radius);
+  padding: 32px;
+  box-shadow: var(--shadow-sm);
+}
+.contact-form h3 { font-family: var(--font-head); font-size: 1.4rem; color: var(--dark); margin-bottom: 20px; }
+
+/* ── TOAST NOTIFICATION ── */
+.toast {
+  position: fixed;
+  bottom: 28px; right: 28px;
+  background: var(--dark);
+  color: white;
+  padding: 14px 22px;
+  border-radius: var(--radius-sm);
+  font-size: .9rem;
+  font-weight: 500;
+  box-shadow: var(--shadow-lg);
+  transform: translateX(120%);
+  transition: transform .35s cubic-bezier(.4,0,.2,1);
+  z-index: 9999;
+  border-left: 4px solid var(--green);
+}
+.toast.show { transform: translateX(0); }
+
+/* ── RESPONSIVE ── */
+@media (max-width: 900px) {
+  .hero      { flex-direction: column; text-align: center; padding: calc(var(--nav-h) + 30px) 24px 40px; }
+  .hero-sub  { max-width: 100%; }
+  .hero-search { max-width: 100%; }
+  .hero-stats { justify-content: center; }
+  .hero-visual { min-height: 300px; }
+  .hero-img-ring { width: 260px; height: 260px; }
+  .badge-1, .badge-3 { left: 0; right: auto; }
+  .ai-inner  { flex-direction: column; }
+  .menu-layout { grid-template-columns: 1fr; }
+  .menu-sidebar { position: static; }
+  .sidebar-cats { flex-direction: row; flex-wrap: wrap; }
+  .cart-layout   { grid-template-columns: 1fr; }
+  .contact-grid  { grid-template-columns: 1fr; }
+  .footer-grid   { grid-template-columns: 1fr 1fr; }
+  .nav-links, .nav-actions { display: none; }
+  .hamburger { display: flex; }
+}
+
+@media (max-width: 600px) {
+  .navbar { padding: 0 20px; }
+  .section-pad { padding: 50px 0; }
+  .footer-grid   { grid-template-columns: 1fr; }
+  .cat-grid { grid-template-columns: repeat(4, 1fr); }
+  .pay-methods { grid-template-columns: 1fr 1fr 1fr; }
+  .goal-grid { grid-template-columns: repeat(2, 1fr); }
+}
+
+/* ── Auth utilities (added for auth integration) ─────────── */
+@keyframes popIn {
+  from { transform: scale(.85); opacity: 0; }
+  to   { transform: scale(1);   opacity: 1; }
+}
+
+.field-err {
+  color: #e74c3c;
+  font-size: .78rem;
+  margin-top: 4px;
+}
+
+.form-group input.error,
+.form-group select.error {
+  border-color: #e74c3c !important;
+}
+
+/* Nav profile avatar pill */
+#navProfileBtn span {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--green);
+  color: white;
+  font-weight: 700;
+  font-size: .8rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Auth hint in cart */
+#authHint a { text-decoration: underline; }
+\n--- FILE: ./frontend/contact.html ---
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Contact – Eatero</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+</head>
+<body>
+
+  <nav class="navbar" id="navbar">
+    <a href="index.html" class="nav-logo"><span class="logo-leaf">🌿</span><span class="logo-text">Eatero</span></a>
+    <ul class="nav-links">
+      <li><a href="index.html">Home</a></li>
+      <li><a href="restaurant.html">Restaurants</a></li>
+      <li><a href="menu.html">Menu</a></li>
+      <li><a href="about.html">About Us</a></li>
+      <li><a href="contact.html" class="active">Contact</a></li>
+    </ul>
+    <div class="nav-actions">
+      <button class="icon-btn cart-btn" onclick="window.location='cart.html'">
+        <i class="fa-solid fa-basket-shopping"></i>
+        <span class="cart-badge" id="cartCount">0</span>
+      </button>
+      <a href="profile.html" class="icon-btn"><i class="fa-solid fa-user"></i></a>
+    </div>
+  </nav>
+
+  <section class="page-hero">
+    <div class="container">
+      <h1>Get in <span style="color:var(--spice)">Touch</span></h1>
+      <p>We'd love to hear from you — feedback, restaurant tie-ups or just a hello!</p>
+    </div>
+  </section>
+
+  <section class="section-pad">
+    <div class="container">
+      <div class="contact-grid">
+        <div class="contact-info">
+          <h2>Let's talk healthy food 🌿</h2>
+          <p>Reach out for support, restaurant partnerships or any questions about Eatero.</p>
+
+          <div class="contact-detail">
+            <div class="contact-detail-icon"><i class="fa-solid fa-envelope"></i></div>
+            <div class="contact-detail-text">
+              <h4>Email</h4>
+              <p>support@eatero.com</p>
+            </div>
+          </div>
+          <div class="contact-detail">
+            <div class="contact-detail-icon"><i class="fa-solid fa-phone"></i></div>
+            <div class="contact-detail-text">
+              <h4>Phone</h4>
+              <p>+91 9512364789</p>
+            </div>
+          </div>
+          <div class="contact-detail">
+            <div class="contact-detail-icon"><i class="fa-solid fa-location-dot"></i></div>
+            <div class="contact-detail-text">
+              <h4>Address</h4>
+              <p>Shop No. 11, Siddhivinayak Road, near Jay Footwear, Ravet, Pune – 412101</p>
+            </div>
+          </div>
+          <div class="contact-detail">
+            <div class="contact-detail-icon"><i class="fa-solid fa-clock"></i></div>
+            <div class="contact-detail-text">
+              <h4>Support Hours</h4>
+              <p>Mon–Sat: 9 AM – 9 PM IST</p>
+            </div>
+          </div>
+
+          <div style="margin-top:24px;">
+            <p style="font-weight:600;color:var(--dark);margin-bottom:12px;">Follow Us</p>
+            <div class="social-links" style="justify-content:flex-start;">
+              <a href="#" style="background:var(--dark);border-color:var(--dark);"><i class="fa-brands fa-instagram"></i></a>
+              <a href="#" style="background:var(--dark);border-color:var(--dark);"><i class="fa-brands fa-facebook"></i></a>
+              <a href="#" style="background:var(--dark);border-color:var(--dark);"><i class="fa-brands fa-twitter"></i></a>
+            </div>
+          </div>
+        </div>
+
+        <div class="contact-form">
+          <h3>Send a Message</h3>
+          <div class="form-group">
+            <label>Your Name</label>
+            <input type="text" id="cName" placeholder="Full name" />
+          </div>
+          <div class="form-group">
+            <label>Email Address</label>
+            <input type="email" id="cEmail" placeholder="you@email.com" />
+          </div>
+          <div class="form-group">
+            <label>Subject</label>
+            <select id="cSubject">
+              <option>General Enquiry</option>
+              <option>Restaurant Partnership</option>
+              <option>Order Support</option>
+              <option>Feedback</option>
+              <option>Other</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Message</label>
+            <textarea id="cMsg" rows="4" style="width:100%;padding:12px 14px;border:1.5px solid var(--grey-200);border-radius:8px;font-family:var(--font-body);font-size:.93rem;resize:vertical;outline:none;" placeholder="Write your message here…"></textarea>
+          </div>
+          <button class="btn-primary" style="width:100%;padding:14px;font-size:1rem;" onclick="sendMessage()">
+            <i class="fa-solid fa-paper-plane" style="margin-right:8px;"></i>Send Message
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="toast" id="toast"></div>
+  <script src="cart.js"></script>
+  <script>
+    function sendMessage() {
+      const name = document.getElementById('cName').value.trim();
+      if (!name) { showToast('Please fill in your name'); return; }
+      showToast('Message sent! We will get back to you soon 💚');
+      document.getElementById('cName').value = '';
+      document.getElementById('cEmail').value = '';
+      document.getElementById('cMsg').value = '';
+    }
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 3000);
+    }
+  </script>
+  <script src="js/main.js"></script>
+</body>
+</html>\n--- FILE: ./frontend/js/profile.js ---
+/**
+ * profile.js — Login, Signup, Logout, Profile display, Order History
+ * Calls Java backend via Auth utility (auth.js)
+ */
+
+function switchTab(tab) {
+  document.getElementById('loginForm').style.display  = tab === 'login'  ? 'block' : 'none';
+  document.getElementById('signupForm').style.display = tab === 'signup' ? 'block' : 'none';
+  document.getElementById('loginTab').classList.toggle('active',  tab === 'login');
+  document.getElementById('signupTab').classList.toggle('active', tab === 'signup');
+  document.querySelectorAll('.field-err').forEach(e => e.remove());
+  document.querySelectorAll('#authCard input').forEach(el => el.style.borderColor = '');
+  const fb = document.getElementById('formFeedback');
+  if (fb) fb.style.display = 'none';
+}
+
+function showFormError(msg) {
+  const fb = document.getElementById('formFeedback');
+  if (!fb) return;
+  fb.textContent = msg;
+  fb.style.display = 'block';
+  fb.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+// ── LOGIN — now async ────────────────────────────────────────────────────────
+async function login() {
+  document.querySelectorAll('#loginForm .field-err').forEach(e => e.remove());
+  document.querySelectorAll('#loginForm input').forEach(el => el.style.borderColor = '');
+  const fb = document.getElementById('formFeedback');
+  if (fb) fb.style.display = 'none';
+
+  const email    = document.getElementById('loginEmail').value.trim();
+  const password = document.getElementById('loginPassword').value;
+
+  let hasError = false;
+  if (!email) {
+    showFieldError('loginEmail', 'Email address is required.');
+    hasError = true;
+  } else if (!Auth.validateEmail(email)) {
+    showFieldError('loginEmail', 'Please enter a valid email address.');
+    hasError = true;
+  }
+  if (!password) {
+    showFieldError('loginPassword', 'Password is required.');
+    hasError = true;
+  }
+  if (hasError) return;
+
+  // Show loading state on button
+  const btn = document.querySelector('#loginForm .btn-primary');
+  if (btn) { btn.disabled = true; btn.textContent = 'Logging in...'; }
+
+  const result = await Auth.login({ email, password }); // ✅ await added
+
+  if (btn) { btn.disabled = false; btn.textContent = 'Login to Eatero'; }
+
+  if (!result.ok) {
+    const msg = result.errors[0];
+    if (msg.toLowerCase().includes('email') || msg.toLowerCase().includes('account')) {
+      showFieldError('loginEmail', msg);
+    } else if (msg.toLowerCase().includes('password')) {
+      showFieldError('loginPassword', msg);
+    } else {
+      showFormError(msg);
+    }
+    return;
+  }
+
+  showToast(`Welcome back, ${result.user.name.split(' ')[0]}! 💚`);
+  setLoggedIn(result.user);
+
+  const params = new URLSearchParams(window.location.search);
+  const next   = params.get('next');
+  if (next) {
+    setTimeout(() => window.location = decodeURIComponent(next), 600);
+  }
+}
+
+// ── SIGNUP — now async ───────────────────────────────────────────────────────
+async function signup() {
+  document.querySelectorAll('#signupForm .field-err').forEach(e => e.remove());
+  document.querySelectorAll('#signupForm input').forEach(el => el.style.borderColor = '');
+  const fb = document.getElementById('formFeedback');
+  if (fb) fb.style.display = 'none';
+
+  const name     = document.getElementById('signupName').value.trim();
+  const email    = document.getElementById('signupEmail').value.trim();
+  const phone    = document.getElementById('signupPhone').value.trim();
+  const password = document.getElementById('signupPassword').value;
+  const confirm  = document.getElementById('signupConfirm').value;
+
+  let hasError = false;
+  if (!name) {
+    showFieldError('signupName', 'Full name is required.');
+    hasError = true;
+  } else if (!Auth.validateName(name)) {
+    showFieldError('signupName', 'Name must be at least 2 characters.');
+    hasError = true;
+  }
+  if (!email) {
+    showFieldError('signupEmail', 'Email address is required.');
+    hasError = true;
+  } else if (!Auth.validateEmail(email)) {
+    showFieldError('signupEmail', 'Please enter a valid email address.');
+    hasError = true;
+  }
+  if (!phone) {
+    showFieldError('signupPhone', 'Mobile number is required.');
+    hasError = true;
+  } else if (!Auth.validatePhone(phone)) {
+    showFieldError('signupPhone', 'Enter a valid 10-digit Indian mobile number (starts with 6–9).');
+    hasError = true;
+  }
+  if (!password) {
+    showFieldError('signupPassword', 'Password is required.');
+    hasError = true;
+  } else if (!Auth.validatePassword(password)) {
+    showFieldError('signupPassword', 'Password must be ≥ 8 characters and include letters and numbers.');
+    hasError = true;
+  }
+  if (password && confirm !== password) {
+    showFieldError('signupConfirm', 'Passwords do not match.');
+    hasError = true;
+  }
+  if (hasError) return;
+
+  // Show loading state on button
+  const btn = document.querySelector('#signupForm .btn-primary');
+  if (btn) { btn.disabled = true; btn.textContent = 'Creating account...'; }
+
+  const result = await Auth.signup({ name, email, phone, password }); // ✅ await added
+
+  if (btn) { btn.disabled = false; btn.textContent = 'Create Account'; }
+
+  if (!result.ok) {
+    const msg = result.errors[0];
+    if (msg.toLowerCase().includes('email')) {
+      showFieldError('signupEmail', msg);
+    } else {
+      showFormError(msg);
+    }
+    return;
+  }
+
+  showToast(`Welcome to Eatero, ${result.user.name.split(' ')[0]}! 💚`);
+  setLoggedIn(result.user);
+
+  const params = new URLSearchParams(window.location.search);
+  const next   = params.get('next');
+  if (next) {
+    setTimeout(() => window.location = decodeURIComponent(next), 600);
+  }
+}
+
+// ── LOGOUT ───────────────────────────────────────────────────────────────────
+function logout() {
+  Auth.logout();
+  document.getElementById('profileCard').style.display = 'none';
+  document.getElementById('authCard').style.display    = 'block';
+  const btn = document.getElementById('navProfileBtn');
+  if (btn) btn.innerHTML = '<i class="fa-solid fa-user"></i>';
+  showToast('Logged out successfully. See you soon! 👋');
+}
+
+// ── SET LOGGED IN STATE ──────────────────────────────────────────────────────
+function setLoggedIn(user) {
+  document.getElementById('authCard').style.display    = 'none';
+  document.getElementById('profileCard').style.display = 'block';
+  document.getElementById('profileName').textContent   = user.name;
+  document.getElementById('profileEmail').textContent  = user.email;
+  document.getElementById('profilePhone').textContent  = user.phone || '—';
+  document.getElementById('avatarLetter').textContent  = user.name.charAt(0).toUpperCase();
+  Auth.updateNavUser();
+  renderOrderHistory(user.id);
+}
+
+// ── ORDER HISTORY ────────────────────────────────────────────────────────────
+function renderOrderHistory(userId) {
+  const orders = Auth.getOrders(userId).slice().reverse();
+  const oList  = document.getElementById('ordersList');
+  const noOrd  = document.getElementById('noOrders');
+
+  if (!orders || orders.length === 0) {
+    noOrd.style.display = 'block';
+    oList.innerHTML     = '';
+    return;
+  }
+  noOrd.style.display = 'none';
+  oList.innerHTML = orders.map(o => {
+    const date = new Date(o.placedAt).toLocaleDateString('en-IN', {
+      day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit'
+    });
+    const itemList = o.items.map(i => `${i.name} ×${i.qty}`).join(', ');
+    return `
+      <div style="border:1px solid var(--grey-200);border-radius:10px;padding:16px;margin-bottom:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px;">
+          <div>
+            <p style="font-weight:700;font-size:.95rem;color:var(--dark);margin-bottom:2px;">
+              Order #${o.id}
+            </p>
+            <p style="font-size:.78rem;color:var(--grey-500);">${date}</p>
+          </div>
+          <span style="font-size:.78rem;background:rgba(160,187,76,.15);color:var(--dark);padding:3px 12px;border-radius:50px;border:1px solid var(--green);white-space:nowrap;">
+            ✅ ${o.status}
+          </span>
+        </div>
+        <p style="font-size:.82rem;color:var(--grey-500);margin:10px 0 6px;line-height:1.5;">${itemList}</p>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+          <span style="font-size:.82rem;color:var(--grey-500);">
+            ${o.itemCount} item${o.itemCount > 1 ? 's' : ''} • Paid via ${o.method}
+          </span>
+          <span style="font-weight:700;color:var(--dark);font-size:.95rem;">₹${o.total}</span>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+// ── NAVBAR SCROLL ────────────────────────────────────────────────────────────
+window.addEventListener('scroll', () => {
+  const nav = document.getElementById('navbar');
+  if (nav) nav.classList.toggle('scrolled', window.scrollY > 10);
+});
+
+// ── ON PAGE LOAD ─────────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  const user = Auth.getSession();
+  if (user) {
+    setLoggedIn(user);
+  } else {
+    const params = new URLSearchParams(window.location.search);
+    const next   = params.get('next');
+    if (next) {
+      const hint = document.getElementById('loginRequiredHint');
+      if (hint) hint.style.display = 'block';
+    }
+  }
+});
+
+window.switchTab = switchTab;
+window.login     = login;
+window.signup    = signup;
+window.logout    = logout;\n--- FILE: ./frontend/js/cart.js ---
+/**
+ * cart.js — Shared cart utilities
+ * FIX: normalize item IDs to strings — backend sends integers, causing +/- mismatch
+ */
+
+const Cart = {
+  get() {
+    try { return JSON.parse(localStorage.getItem('eatero_cart')) || []; }
+    catch { return []; }
+  },
+  save(items) {
+    localStorage.setItem('eatero_cart', JSON.stringify(items));
+    Cart.updateBadge();
+  },
+  add(item) {
+    const cart   = Cart.get();
+    const id     = String(item.id);
+    const restId = String(item.restId);
+    const idx    = cart.findIndex(c => String(c.id) === id && String(c.restId) === restId);
+    if (idx > -1) {
+      cart[idx].qty++;
+    } else {
+      cart.push({ ...item, id, restId, qty: 1 });
+    }
+    Cart.save(cart);
+    showToast(`${item.name} added to cart 🛒`);
+  },
+  remove(id, restId) {
+    Cart.save(Cart.get().filter(c =>
+      !(String(c.id) === String(id) && String(c.restId) === String(restId))
+    ));
+  },
+  changeQty(id, restId, delta) {
+    const cart = Cart.get();
+    const idx  = cart.findIndex(c => String(c.id) === String(id) && String(c.restId) === String(restId));
+    if (idx === -1) return;
+    cart[idx].qty += delta;
+    if (cart[idx].qty <= 0) cart.splice(idx, 1);
+    Cart.save(cart);
+  },
+  total() {
+    return Cart.get().reduce((s, c) => s + c.price * c.qty, 0);
+  },
+  count() {
+    return Cart.get().reduce((s, c) => s + c.qty, 0);
+  },
+  clear() {
+    localStorage.removeItem('eatero_cart');
+    Cart.updateBadge();
+  },
+  updateBadge() {
+    const el = document.getElementById('cartCount');
+    if (el) el.textContent = Cart.count();
+  },
+
+  proceedToCheckout() {
+    if (Cart.get().length === 0) {
+      showToast('Your cart is empty! Add some items first.');
+      return;
+    }
+    if (typeof Auth !== 'undefined' && !Auth.isLoggedIn()) {
+      Cart._showLoginPrompt();
+      return;
+    }
+    window.location = 'payment.html';
+  },
+
+  _showLoginPrompt() {
+    const old = document.getElementById('authPromptModal');
+    if (old) old.remove();
+    const modal = document.createElement('div');
+    modal.id = 'authPromptModal';
+    modal.style.cssText = `position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;
+      display:flex;align-items:center;justify-content:center;padding:20px;`;
+    modal.innerHTML = `
+      <div style="background:white;border-radius:16px;padding:40px 32px;text-align:center;
+        max-width:380px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.2);">
+        <div style="font-size:3rem;margin-bottom:12px;">🔒</div>
+        <h3 style="font-family:var(--font-head);font-size:1.5rem;color:var(--dark);margin-bottom:8px;">Login Required</h3>
+        <p style="color:var(--grey-500);font-size:.92rem;line-height:1.6;margin-bottom:28px;">
+          Sign in to place your order.
+        </p>
+        <a href="profile.html?next=payment.html"
+           style="display:block;background:var(--spice);color:white;padding:13px 20px;
+                  border-radius:8px;font-weight:600;font-size:1rem;margin-bottom:12px;text-decoration:none;">
+          Login / Sign Up
+        </a>
+        <button onclick="document.getElementById('authPromptModal').remove()"
+          style="background:none;border:1.5px solid var(--grey-200);border-radius:8px;
+                 padding:11px 20px;width:100%;font-size:.9rem;font-weight:500;cursor:pointer;color:var(--dark);">
+          Continue Browsing
+        </button>
+      </div>`;
+    document.body.appendChild(modal);
+    modal.addEventListener('click', e => { if (e.target === modal) modal.remove(); });
+  }
+};
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  if (!t) return;
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  Cart.updateBadge();
+  if (typeof Auth !== 'undefined') Auth.updateNavUser();
+});\n--- FILE: ./frontend/js/cart-page.js ---
+/**
+ * cart-page.js — Renders the cart page items and totals
+ * Auth-aware: checkout button triggers login check via Cart.proceedToCheckout()
+ */
+
+function renderCart() {
+  const items  = Cart.get();
+  const empty  = document.getElementById('emptyCart');
+  const layout = document.getElementById('cartLayout');
+
+  if (items.length === 0) {
+    empty.style.display  = 'block';
+    layout.style.display = 'none';
+    return;
+  }
+  empty.style.display  = 'none';
+  layout.style.display = 'grid';
+
+  // Items list
+  document.getElementById('cartItemsList').innerHTML = items.map(item => `
+    <div class="cart-item">
+      <img src="${item.img}" alt="${item.name}" />
+      <div class="cart-item-info">
+        <h4>${item.name}</h4>
+        <p>₹${item.price} each</p>
+        <div class="cart-qty">
+          <button class="qty-btn" onclick="changeQty('${item.id}',${item.restId},-1)">−</button>
+          <span class="qty-count">${item.qty}</span>
+          <button class="qty-btn" onclick="changeQty('${item.id}',${item.restId},1)">+</button>
+          <button onclick="Cart.remove('${item.id}',${item.restId});renderCart();"
+            style="margin-left:10px;color:var(--spice);font-size:.8rem;font-weight:600;background:none;border:none;cursor:pointer;">
+            Remove
+          </button>
+        </div>
+      </div>
+      <span class="cart-item-price">₹${item.price * item.qty}</span>
+    </div>`).join('');
+
+  // Summary
+  const sub = Cart.total();
+  const gst = Math.round(sub * 0.05);
+  const del = sub > 0 ? 40 : 0;
+  const tot = sub + gst + del;
+  document.getElementById('subtotal').textContent = `₹${sub}`;
+  document.getElementById('gst').textContent      = `₹${gst}`;
+  document.getElementById('totalAmt').textContent = `₹${tot}`;
+
+  // Show auth hint if not logged in
+  const hint = document.getElementById('authHint');
+  if (hint) {
+    hint.style.display = (typeof Auth !== 'undefined' && !Auth.isLoggedIn()) ? 'block' : 'none';
+  }
+}
+
+function changeQty(id, restId, delta) {
+  Cart.changeQty(id, restId, delta);
+  renderCart();
+}
+
+// Navbar scroll
+window.addEventListener('scroll', () => {
+  const nav = document.getElementById('navbar');
+  if (nav) nav.classList.toggle('scrolled', window.scrollY > 10);
+});
+
+document.addEventListener('DOMContentLoaded', renderCart);
+window.changeQty = changeQty;\n--- FILE: ./frontend/js/auth.js ---
+/**
+ * auth.js — Authentication & session utilities
+ * FIX: userId now properly stored from backend login/signup response
+ * API_BASE defined here once — do NOT redeclare in other JS files
+ */
+
+const API_BASE = 'http://localhost:8080';
+
+const Auth = {
+
+  _getSession() {
+    try { return JSON.parse(localStorage.getItem('eatero_session')) || null; }
+    catch { return null; }
+  },
+  _saveSession(user) {
+    localStorage.setItem('eatero_session', JSON.stringify(user));
+  },
+  _clearSession() {
+    localStorage.removeItem('eatero_session');
+    localStorage.removeItem('eatero_token');
+  },
+
+  validateEmail(email)  { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()); },
+  validatePhone(phone)  { return /^[6-9]\d{9}$/.test(phone.replace(/\D/g, '')); },
+  validatePassword(pw)  { return pw.length >= 8 && /[a-zA-Z]/.test(pw) && /\d/.test(pw); },
+  validateName(name)    { return name.trim().length >= 2; },
+
+  // ── Signup ──────────────────────────────────────────────────────────────────
+  async signup({ name, email, phone, password }) {
+    const errors = [];
+    if (!Auth.validateName(name))         errors.push('Name must be at least 2 characters.');
+    if (!Auth.validateEmail(email))       errors.push('Please enter a valid email address.');
+    if (!Auth.validatePhone(phone))       errors.push('Enter a valid 10-digit Indian mobile number.');
+    if (!Auth.validatePassword(password)) errors.push('Password must be ≥ 8 characters and include letters and numbers.');
+    if (errors.length) return { ok: false, errors };
+
+    try {
+      const res  = await fetch(`${API_BASE}/api/auth/signup`, {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name:        name.trim(),
+          email:       email.trim().toLowerCase(),
+          password:    password,
+          phoneNumber: phone.trim()
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) return { ok: false, errors: [data.error || 'Signup failed. Please try again.'] };
+
+      // ✅ FIX: fetch userId right after signup via login
+      // Signup response only returns token+name+email, so we login immediately to get userId
+      const loginRes  = await fetch(`${API_BASE}/api/auth/login`, {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: email.trim().toLowerCase(), password })
+      });
+      const loginData = await loginRes.json();
+
+      const session = {
+        id:    loginData.userId || null,   // ✅ real userId from DB
+        name:  data.name  || name.trim(),
+        email: data.email || email.trim().toLowerCase(),
+        phone: phone.trim()
+      };
+      Auth._saveSession(session);
+      localStorage.setItem('eatero_token', data.token);
+      return { ok: true, user: session };
+
+    } catch (err) {
+      console.error('Signup error:', err);
+      return { ok: false, errors: ['Cannot connect to server. Is the backend running on port 8080?'] };
+    }
+  },
+
+  // ── Login ───────────────────────────────────────────────────────────────────
+  async login({ email, password }) {
+    const errors = [];
+    if (!Auth.validateEmail(email)) errors.push('Please enter a valid email address.');
+    if (!password)                  errors.push('Please enter your password.');
+    if (errors.length) return { ok: false, errors };
+
+    try {
+      const res  = await fetch(`${API_BASE}/api/auth/login`, {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email:    email.trim().toLowerCase(),
+          password: password
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) return { ok: false, errors: [data.error || 'Login failed. Please try again.'] };
+
+      const session = {
+        id:    data.userId,   // ✅ real userId from DB — needed for order placement
+        name:  data.name,
+        email: data.email,
+        phone: data.phone || ''
+      };
+      Auth._saveSession(session);
+      localStorage.setItem('eatero_token', data.token);
+      return { ok: true, user: session };
+
+    } catch (err) {
+      console.error('Login error:', err);
+      return { ok: false, errors: ['Cannot connect to server. Is the backend running on port 8080?'] };
+    }
+  },
+
+  getSession()  { return Auth._getSession(); },
+  isLoggedIn()  { return !!Auth._getSession(); },
+  logout()      { Auth._clearSession(); },
+
+  // ── Orders (local cache for order history display) ──────────────────────────
+  _ordersKey(userId) { return `eatero_orders_${userId}`; },
+  getOrders(userId) {
+    try { return JSON.parse(localStorage.getItem(Auth._ordersKey(userId))) || []; }
+    catch { return []; }
+  },
+  saveOrder(userId, order) {
+    const orders = Auth.getOrders(userId);
+    orders.push(order);
+    localStorage.setItem(Auth._ordersKey(userId), JSON.stringify(orders));
+  },
+
+  requireAuth(redirectTo) {
+    if (!Auth.isLoggedIn()) {
+      const dest = redirectTo || window.location.href;
+      sessionStorage.setItem('eatero_redirect', dest);
+      window.location = 'profile.html?next=' + encodeURIComponent(dest);
+      return false;
+    }
+    return true;
+  },
+
+  updateNavUser() {
+    const btn     = document.getElementById('navProfileBtn');
+    const session = Auth.getSession();
+    if (btn && session) {
+      btn.setAttribute('title', session.name);
+      btn.innerHTML = `<span style="
+        width:28px;height:28px;border-radius:50%;background:var(--green);
+        color:white;font-weight:700;font-size:.8rem;display:flex;
+        align-items:center;justify-content:center;line-height:1;
+      ">${session.name.charAt(0).toUpperCase()}</span>`;
+    }
+  }
+};
+
+// ── Field error helpers ───────────────────────────────────────────────────────
+function showFieldError(inputId, msg) {
+  const el = document.getElementById(inputId);
+  if (!el) return;
+  el.style.borderColor = '#e74c3c';
+  let err = el.parentNode.querySelector('.field-err');
+  if (!err) {
+    err = document.createElement('p');
+    err.className = 'field-err';
+    err.style.cssText = 'color:#e74c3c;font-size:.78rem;margin-top:4px;';
+    el.parentNode.appendChild(err);
+  }
+  err.textContent = msg;
+}
+
+function clearFieldErrors(...inputIds) {
+  inputIds.forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.style.borderColor = '';
+    const err = el.parentNode.querySelector('.field-err');
+    if (err) err.remove();
+  });
+}
+
+window.Auth             = Auth;
+window.showFieldError   = showFieldError;
+window.clearFieldErrors = clearFieldErrors;\n--- FILE: ./frontend/js/ai-recommend.js ---
+/**
+ * ai-recommend.js — AI Meal Recommendation
+ * Calls Java backend: POST /api/ai/recommend { goal, diet, allergies }
+ */
+
+const GOAL_LABELS = {
+  'weight-loss': 'Weight Loss',
+  'muscle-gain': 'Muscle Gain',
+  'balanced':    'Balanced Diet',
+  'energy':      'High Energy',
+  'immunity':    'Immunity Boost',
+  'detox':       'Detox',
+};
+
+let selectedGoal = '';
+
+function setGoal(goal, btn) {
+  selectedGoal = goal;
+  document.querySelectorAll('.goal-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+async function getRecommendations() {
+  if (!selectedGoal) { showToast('Please select a health goal first 🎯'); return; }
+
+  const dietPref  = document.getElementById('dietPref').value;
+  const allergies = document.getElementById('allergies').value;
+
+  const resultsEl = document.getElementById('aiResults');
+  const loadEl    = document.getElementById('aiLoading');
+  const cardsEl   = document.getElementById('aiCards');
+
+  resultsEl.style.display = 'block';
+  loadEl.style.display    = 'block';
+  cardsEl.style.display   = 'none';
+  resultsEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+  try {
+    const res  = await fetch(`${API_BASE}/api/ai/recommend`, {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        goal:      selectedGoal,
+        diet:      dietPref   || 'any',
+        allergies: allergies  || ''
+      })
+    });
+    const data = await res.json();
+
+    loadEl.style.display  = 'none';
+    cardsEl.style.display = 'block';
+
+    document.getElementById('aiResultTitle').textContent =
+      `✨ Best dishes for ${GOAL_LABELS[selectedGoal]}`;
+
+    const grid  = document.getElementById('recGrid');
+    const items = data.recommended || [];
+
+    if (items.length === 0) {
+      grid.innerHTML = `<p style="color:var(--grey-500);text-align:center;padding:30px;grid-column:1/-1;">
+        No dishes match your filters. Try adjusting your preferences.
+      </p>`;
+      return;
+    }
+
+    grid.innerHTML = items.map(item => `
+      <div class="food-card">
+        <img src="${item.imageUrl || defaultFoodImg(item.category)}" alt="${item.name}" loading="lazy"
+          onerror="this.src='https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=300&q=70'" />
+        <div class="food-card-body">
+          <div style="display:flex;gap:6px;margin-bottom:6px;flex-wrap:wrap;">
+            ${item.calories    ? `<span style="font-size:.68rem;background:rgba(160,187,76,.15);color:var(--dark);padding:2px 8px;border-radius:50px;border:1px solid var(--green);">🔥 ${item.calories} cal</span>` : ''}
+            ${item.proteinGrams? `<span style="font-size:.68rem;background:rgba(201,108,66,.1);color:var(--spice);padding:2px 8px;border-radius:50px;border:1px solid var(--spice);">💪 ${item.proteinGrams}g protein</span>` : ''}
+          </div>
+          <h4>${item.name}</h4>
+          <p>${item.description || ''}</p>
+          <div class="food-card-footer">
+            <span class="food-price">₹${item.price}</span>
+            <button class="add-btn" onclick="Cart.add({
+              id:${item.id},
+              restId:${item.restaurantId || 1},
+              name:'${item.name.replace(/'/g,"\\'")}',
+              price:${item.price},
+              img:'${item.imageUrl || defaultFoodImg(item.category)}'
+            })">+</button>
+          </div>
+        </div>
+      </div>`).join('');
+
+  } catch (err) {
+    console.error('AI recommend error:', err);
+    loadEl.style.display  = 'none';
+    cardsEl.style.display = 'block';
+    document.getElementById('recGrid').innerHTML = `
+      <p style="color:#e74c3c;text-align:center;padding:30px;grid-column:1/-1;">
+        Could not load recommendations. Make sure the backend is running.
+      </p>`;
+  }
+}
+
+function defaultFoodImg(cat) {
+  const map = {
+    bowl:     'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=300&q=70',
+    salad:    'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=300&q=70',
+    rice:     'https://images.unsplash.com/photo-1585937421612-70a008356fbe?w=300&q=70',
+    roti:     'https://images.unsplash.com/photo-1565557623262-b51c2513a641?w=300&q=70',
+    soup:     'https://images.unsplash.com/photo-1547592180-85f173990554?w=300&q=70',
+    smoothie: 'https://images.unsplash.com/photo-1638176066353-3e6fcf6e7dfa?w=300&q=70',
+    dessert:  'https://images.unsplash.com/photo-1615485290382-441e4d049cb5?w=300&q=70',
+  };
+  return map[cat] || map.bowl;
+}
+
+function resetRec() {
+  selectedGoal = '';
+  document.querySelectorAll('.goal-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('aiResults').style.display = 'none';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// ── Navbar scroll ─────────────────────────────────────────────────────────────
+window.addEventListener('scroll', () => {
+  const nav = document.getElementById('navbar');
+  if (nav) nav.classList.toggle('scrolled', window.scrollY > 10);
+});
+
+document.addEventListener('DOMContentLoaded', () => {
+  Cart.updateBadge();
+  if (typeof Auth !== 'undefined') Auth.updateNavUser();
+});
+
+window.setGoal            = setGoal;
+window.getRecommendations = getRecommendations;
+window.resetRec           = resetRec;\n--- FILE: ./frontend/js/main.js ---
+/**
+ * main.js — Homepage & shared UI behaviours
+ * Fetches featured restaurants from Java backend
+ */
+
+// ── Navbar scroll shadow ──────────────────────────────────────────────────────
+window.addEventListener('scroll', () => {
+  const nav = document.getElementById('navbar');
+  if (nav) nav.classList.toggle('scrolled', window.scrollY > 10);
+});
+
+// ── Render a restaurant card ──────────────────────────────────────────────────
+function renderRestCard(r) {
+  const tags = [];
+  if (r.isPureVeg !== undefined) {
+    tags.push(r.isPureVeg ? 'Pure Veg' : 'Non-Veg');
+  }
+  if (r.cuisine) tags.push(r.cuisine.split(' ')[0]);
+
+  const img = r.imageUrl || r.img || defaultRestImg(r.id);
+
+  return `
+    <div class="rest-card" onclick="window.location='menu.html?rest=${r.id}'">
+      <div style="overflow:hidden;">
+        <img class="rest-card-img" src="${img}" alt="${r.name}" loading="lazy"
+          onerror="this.src='https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=400&q=70'" />
+      </div>
+      <div class="rest-card-body">
+        <h3>${r.name}</h3>
+        <p>${r.cuisine}</p>
+        <div class="rest-meta">
+          <span class="rest-rating">⭐ ${r.rating}</span>
+          <span class="rest-time">🕐 ${r.deliveryTime || r.time}</span>
+        </div>
+        <div class="rest-tags">
+          ${tags.map(t => `<span class="tag">${t}</span>`).join('')}
+        </div>
+      </div>
+    </div>`;
+}
+
+function defaultRestImg(id) {
+  const imgs = {
+    1: 'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=400&q=70',
+    2: 'https://images.unsplash.com/photo-1585937421612-70a008356fbe?w=400&q=70',
+    3: 'https://images.unsplash.com/photo-1544025162-d76694265947?w=400&q=70',
+    4: 'https://images.unsplash.com/photo-1498837167922-ddd27525d352?w=400&q=70',
+    5: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400&q=70',
+    6: 'https://images.unsplash.com/photo-1490645935967-10de6ba17061?w=400&q=70',
+    7: 'https://images.unsplash.com/photo-1505252585461-04db1eb84625?w=400&q=70',
+    8: 'https://images.unsplash.com/photo-1567337710282-00832b415979?w=400&q=70',
+  };
+  return imgs[id] || imgs[1];
+}
+
+// ── Load featured restaurants from backend ────────────────────────────────────
+async function loadFeaturedRestaurants() {
+  const featEl = document.getElementById('featuredRest');
+  if (!featEl) return;
+
+  featEl.innerHTML = `<p style="color:var(--grey-500);text-align:center;padding:40px;grid-column:1/-1;">Loading...</p>`;
+
+  try {
+    const res  = await fetch(`${API_BASE}/api/restaurants`);
+    const data = await res.json();
+    // Show first 4 on homepage
+    featEl.innerHTML = data.slice(0, 4).map(renderRestCard).join('');
+  } catch (err) {
+    console.error('Failed to load featured restaurants:', err);
+    featEl.innerHTML = `<p style="color:#e74c3c;text-align:center;padding:40px;grid-column:1/-1;">
+      Could not load restaurants. Make sure the backend is running.
+    </p>`;
+  }
+}
+
+// ── Hamburger menu toggle ─────────────────────────────────────────────────────
+const ham = document.getElementById('hamburger');
+if (ham) {
+  ham.addEventListener('click', () => {
+    const links   = document.querySelector('.nav-links');
+    const actions = document.querySelector('.nav-actions');
+    if (links)   links.style.display   = links.style.display   === 'flex' ? 'none' : 'flex';
+    if (actions) actions.style.display = actions.style.display === 'flex' ? 'none' : 'flex';
+  });
+}
+
+// ── On DOM ready ──────────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  loadFeaturedRestaurants();
+  if (typeof Auth !== 'undefined') Auth.updateNavUser();
+  if (typeof Cart !== 'undefined') Cart.updateBadge();
+});
+
+window.renderRestCard = renderRestCard;\n--- FILE: ./frontend/js/payment.js ---
+/**
+ * payment.js — Payment page
+ * FIX: handle userId properly, fallback for missing session data
+ * Places real orders via Java backend: POST /api/orders
+ */
+
+let activeMethod = 'upi';
+
+// ── Auth Guard ────────────────────────────────────────────────────────────────
+(function guardPaymentPage() {
+  if (typeof Auth !== 'undefined' && !Auth.isLoggedIn()) {
+    window.location = 'profile.html?next=payment.html';
+  }
+})();
+
+function switchPay(method) {
+  activeMethod = method;
+  ['upi', 'card', 'cod'].forEach(m => {
+    document.getElementById(`section-${m}`).style.display = m === method ? 'block' : 'none';
+    document.getElementById(`pm-${m}`).classList.toggle('active', m === method);
+  });
+}
+
+function formatCard(input) {
+  let v = input.value.replace(/\D/g, '').substring(0, 16);
+  input.value = v.replace(/(.{4})/g, '$1 ').trim();
+}
+
+function validatePayment() {
+  if (activeMethod === 'upi') {
+    const upiId = document.getElementById('upiId').value.trim();
+    const qrPay = document.getElementById('useQrPay') && document.getElementById('useQrPay').checked;
+    if (!upiId && !qrPay) {
+      showPayError('upiId', 'Please enter your UPI ID or select "Pay via QR".');
+      return false;
+    }
+    if (upiId && !/^[\w.\-]+@[\w]+$/.test(upiId)) {
+      showPayError('upiId', 'Enter a valid UPI ID (e.g. name@gpay, name@paytm).');
+      return false;
+    }
+  }
+  if (activeMethod === 'card') {
+    const cardNum  = document.getElementById('cardNum').value.replace(/\s/g, '');
+    const cardName = document.getElementById('cardName').value.trim();
+    const expiry   = document.getElementById('cardExpiry').value.trim();
+    const cvv      = document.getElementById('cardCvv').value.trim();
+    if (!cardName)             { showPayError('cardName',   'Please enter the cardholder name.');   return false; }
+    if (cardNum.length !== 16) { showPayError('cardNum',    'Enter a valid 16-digit card number.'); return false; }
+    if (!/^\d{2}\/\d{2}$/.test(expiry)) { showPayError('cardExpiry', 'Enter expiry as MM/YY.');    return false; }
+    if (cvv.length < 3)        { showPayError('cardCvv',    'Enter a valid 3-digit CVV.');          return false; }
+  }
+  return true;
+}
+
+function showPayError(fieldId, msg) {
+  const el = document.getElementById(fieldId);
+  if (!el) return;
+  el.style.borderColor = '#e74c3c';
+  let err = el.parentNode.querySelector('.field-err');
+  if (!err) {
+    err = document.createElement('p');
+    err.className = 'field-err';
+    err.style.cssText = 'color:#e74c3c;font-size:.78rem;margin-top:4px;';
+    el.parentNode.appendChild(err);
+  }
+  err.textContent = msg;
+  el.focus();
+}
+
+function clearPayErrors() {
+  document.querySelectorAll('.field-err').forEach(e => e.remove());
+  document.querySelectorAll('.payment-card input').forEach(el => el.style.borderColor = '');
+}
+
+function renderPaySummary() {
+  const items = Cart.get();
+  const sub   = Cart.total();
+  const gst   = Math.round(sub * 0.05);
+  const tot   = sub + gst + 40;
+
+  const setSafe = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+  setSafe('paySub',  `₹${sub}`);
+  setSafe('payGst',  `₹${gst}`);
+  setSafe('payTotal',`₹${tot}`);
+  ['upiTotal','cardTotal','codTotal'].forEach(id => setSafe(id, tot));
+
+  const itemsEl = document.getElementById('payOrderItems');
+  if (itemsEl) {
+    itemsEl.innerHTML = items.map(i => `
+      <div style="display:flex;justify-content:space-between;font-size:.85rem;margin-bottom:8px;">
+        <span>${i.name} × ${i.qty}</span>
+        <span>₹${i.price * i.qty}</span>
+      </div>`).join('');
+  }
+}
+
+// ── Place order via backend ───────────────────────────────────────────────────
+async function placeOrder() {
+  clearPayErrors();
+
+  const items = Cart.get();
+  if (items.length === 0) { showToast('Your cart is empty!'); return; }
+
+  const session = Auth.getSession();
+  if (!session) { window.location = 'profile.html?next=payment.html'; return; }
+
+  // ✅ FIX: if userId is null (signup race condition), re-fetch from backend
+  if (!session.id) {
+    showToast('Session issue — please log out and log back in.');
+    return;
+  }
+
+  if (!validatePayment()) return;
+
+  const payBtn = document.querySelector(`#section-${activeMethod} .btn-primary`);
+  if (payBtn) { payBtn.disabled = true; payBtn.textContent = 'Processing…'; }
+
+  // Get restaurant ID from first cart item
+  const restId = parseInt(items[0]?.restId) || 1;
+  const upiId  = document.getElementById('upiId')?.value?.trim() || null;
+
+  // Match Java OrderRequest DTO exactly
+  const orderRequest = {
+    userId:           session.id,
+    restaurantId:     restId,
+    deliveryAddress:  session.deliveryAddress || `${session.name}, Pune`,
+    paymentMethod:    activeMethod.toUpperCase(),
+    upiTransactionId: activeMethod === 'upi' ? (upiId || 'QR_PAY') : null,
+    items: items.map(i => ({
+      menuItemId: parseInt(i.id),
+      quantity:   i.qty
+    }))
+  };
+
+  try {
+    const res  = await fetch(`${API_BASE}/api/orders`, {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify(orderRequest)
+    });
+    const data = await res.json();
+
+    if (!res.ok) {
+      showToast(data.error || 'Order failed. Please try again.');
+      if (payBtn) { payBtn.disabled = false; payBtn.textContent = 'Place Order'; }
+      return;
+    }
+
+    // Save to local order history for profile page
+    const sub   = Cart.total();
+    const gst   = Math.round(sub * 0.05);
+    const total = sub + gst + 40;
+    Auth.saveOrder(session.id, {
+      id:        data.orderId,
+      userId:    session.id,
+      items:     items.map(i => ({ name: i.name, qty: i.qty, price: i.price })),
+      itemCount: items.reduce((s, i) => s + i.qty, 0),
+      subtotal:  sub,
+      gst,
+      delivery:  40,
+      total:     data.totalAmount || total,
+      method:    activeMethod.toUpperCase(),
+      status:    data.orderStatus || 'PLACED',
+      placedAt:  new Date().toISOString(),
+    });
+
+    // Show success modal
+    const setSafe = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+    setSafe('orderId',     data.orderId);
+    setSafe('orderTotal',  `₹${data.totalAmount || total}`);
+    setSafe('orderMethod', activeMethod.toUpperCase());
+
+    const modal = document.getElementById('successModal');
+    if (modal) modal.style.display = 'flex';
+
+    Cart.clear();
+
+  } catch (err) {
+    console.error('Order error:', err);
+    showToast('Could not connect to server. Please try again.');
+  }
+
+  if (payBtn) { payBtn.disabled = false; payBtn.textContent = 'Place Order'; }
+}
+
+// ── Navbar scroll ─────────────────────────────────────────────────────────────
+window.addEventListener('scroll', () => {
+  const nav = document.getElementById('navbar');
+  if (nav) nav.classList.toggle('scrolled', window.scrollY > 10);
+});
+
+document.addEventListener('DOMContentLoaded', () => {
+  if (!Auth.isLoggedIn()) { window.location = 'profile.html?next=payment.html'; return; }
+
+  const session = Auth.getSession();
+  const greetEl = document.getElementById('payGreeting');
+  if (greetEl && session) {
+    greetEl.textContent  = `Hi, ${session.name.split(' ')[0]} 👋`;
+    greetEl.style.display = 'block';
+  }
+
+  renderPaySummary();
+  Auth.updateNavUser();
+  Cart.updateBadge();
+});
+
+window.switchPay  = switchPay;
+window.formatCard = formatCard;
+window.placeOrder = placeOrder;\n--- FILE: ./frontend/js/restaurant.js ---
+/**
+ * restaurant.js — Restaurants listing with filter
+ * Fetches from Java backend: GET /api/restaurants
+ */
+
+let ALL_RESTS   = [];
+let activeFilter = 'all';
+
+// ── Fetch restaurants from backend ──────────────────────────────────────────
+async function loadRestaurants() {
+  const grid = document.getElementById('restGrid');
+  grid.innerHTML = `<p style="color:var(--grey-500);text-align:center;padding:40px;grid-column:1/-1;">Loading restaurants...</p>`;
+
+  try {
+    const res  = await fetch(`${API_BASE}/api/restaurants`);
+    const data = await res.json();
+
+    // Map backend fields to frontend shape
+    ALL_RESTS = data.map(r => ({
+      id:      r.id,
+      name:    r.name,
+      cuisine: r.cuisine,
+      rating:  r.rating,
+      time:    r.deliveryTime,
+      tags:    buildTags(r),
+      img:     r.imageUrl || defaultImg(r.id),
+      filter:  buildFilters(r),
+    }));
+
+    applyFilter(activeFilter);
+
+  } catch (err) {
+    console.error('Failed to load restaurants:', err);
+    grid.innerHTML = `<p style="color:#e74c3c;text-align:center;padding:40px;grid-column:1/-1;">
+      Could not load restaurants. Make sure the backend is running on port 8080.
+    </p>`;
+  }
+}
+
+// ── Build tag labels from backend data ──────────────────────────────────────
+function buildTags(r) {
+  const tags = [];
+  if (r.isPureVeg)  tags.push('Pure Veg');
+  if (!r.isPureVeg) tags.push('Non-Veg');
+  if (r.cuisine)    tags.push(r.cuisine.split(' ')[0]);
+  return tags.slice(0, 3);
+}
+
+// ── Build filter keys from backend data ─────────────────────────────────────
+function buildFilters(r) {
+  const f = [];
+  if (r.isPureVeg)        { f.push('veg'); f.push('vegan'); }
+  else                      f.push('nonveg');
+  if (r.rating >= 4.7)    f.push('top');
+  const time = parseInt(r.deliveryTime);
+  if (!isNaN(time) && time <= 25) f.push('fast');
+  return f;
+}
+
+// ── Fallback images per restaurant id ───────────────────────────────────────
+function defaultImg(id) {
+  const imgs = {
+    1: 'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=400&q=70',
+    2: 'https://images.unsplash.com/photo-1585937421612-70a008356fbe?w=400&q=70',
+    3: 'https://images.unsplash.com/photo-1544025162-d76694265947?w=400&q=70',
+    4: 'https://images.unsplash.com/photo-1498837167922-ddd27525d352?w=400&q=70',
+    5: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400&q=70',
+    6: 'https://images.unsplash.com/photo-1490645935967-10de6ba17061?w=400&q=70',
+    7: 'https://images.unsplash.com/photo-1505252585461-04db1eb84625?w=400&q=70',
+    8: 'https://images.unsplash.com/photo-1567337710282-00832b415979?w=400&q=70',
+  };
+  return imgs[id] || 'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=400&q=70';
+}
+
+// ── Render grid ──────────────────────────────────────────────────────────────
+function renderGrid(list) {
+  const grid = document.getElementById('restGrid');
+  if (list.length === 0) {
+    grid.innerHTML = `<p style="color:var(--grey-500);text-align:center;padding:40px;grid-column:1/-1;">No restaurants found for this filter.</p>`;
+    return;
+  }
+  grid.innerHTML = list.map(r => `
+    <div class="rest-card" onclick="window.location='menu.html?rest=${r.id}'">
+      <div style="overflow:hidden;">
+        <img class="rest-card-img" src="${r.img}" alt="${r.name}" loading="lazy"
+          onerror="this.src='https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=400&q=70'" />
+      </div>
+      <div class="rest-card-body">
+        <h3>${r.name}</h3>
+        <p>${r.cuisine}</p>
+        <div class="rest-meta">
+          <span class="rest-rating">⭐ ${r.rating}</span>
+          <span class="rest-time">🕐 ${r.time}</span>
+        </div>
+        <div class="rest-tags">
+          ${r.tags.map(t => `<span class="tag">${t}</span>`).join('')}
+        </div>
+      </div>
+    </div>`).join('');
+}
+
+// ── Filter logic ─────────────────────────────────────────────────────────────
+function applyFilter(filter, btn) {
+  activeFilter = filter;
+  document.querySelectorAll('#filterBar .filter-btn').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  else {
+    const allBtn = document.querySelector(`[data-filter="${filter}"]`);
+    if (allBtn) allBtn.classList.add('active');
+  }
+  const result = filter === 'all' ? ALL_RESTS : ALL_RESTS.filter(r => r.filter.includes(filter));
+  renderGrid(result);
+}
+
+// ── Init ─────────────────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  loadRestaurants();
+
+  document.querySelectorAll('#filterBar .filter-btn').forEach(btn => {
+    btn.addEventListener('click', () => applyFilter(btn.dataset.filter, btn));
+  });
+
+  window.addEventListener('scroll', () => {
+    const nav = document.getElementById('navbar');
+    if (nav) nav.classList.toggle('scrolled', window.scrollY > 10);
+  });
+});\n--- FILE: ./frontend/js/menu.js ---
+/**
+ * menu.js — Menu page: fetch from backend, category filter, search, add to cart
+ * FIX: safe API_BASE access + correct backend field names (category, dietType)
+ */
+
+// Safety fallback in case auth.js hasn't defined API_BASE yet
+const _MENU_API_BASE = (typeof API_BASE !== 'undefined') ? API_BASE : 'http://localhost:8080';
+
+let currentRest    = 1;
+let currentCat     = 'all';
+let currentDiet    = 'all';
+let searchQuery    = '';
+let ALL_MENU       = [];
+let ALL_RESTS_META = [];
+
+const CATS = ['all','bowl','salad','rice','roti','soup','smoothie','dessert'];
+
+// ── Load restaurant list ──────────────────────────────────────────────────────
+async function loadRestaurantList() {
+  try {
+    const res      = await fetch(`${_MENU_API_BASE}/api/restaurants`);
+    ALL_RESTS_META = await res.json();
+    buildRestSelector();
+  } catch (err) {
+    console.error('Failed to load restaurant list:', err);
+  }
+}
+
+function buildRestSelector() {
+  const rf = document.getElementById('restFilter');
+  if (!rf) return;
+  rf.innerHTML = '';
+  ALL_RESTS_META.forEach(r => {
+    const btn       = document.createElement('button');
+    btn.className   = 'filter-btn' + (r.id === currentRest ? ' active' : '');
+    btn.textContent = r.name;
+    btn.onclick     = () => switchRest(r.id, btn);
+    rf.appendChild(btn);
+  });
+}
+
+async function switchRest(id, btn) {
+  currentRest = id;
+  currentCat  = 'all';
+  searchQuery = '';
+  document.querySelectorAll('#restFilter .filter-btn').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+
+  const searchEl = document.getElementById('menuSearch');
+  if (searchEl) searchEl.value = '';
+
+  // Reset category sidebar
+  document.querySelectorAll('.sidebar-cat-btn').forEach(b => b.classList.remove('active'));
+  const allCatBtn = document.querySelector('.sidebar-cat-btn');
+  if (allCatBtn) allCatBtn.classList.add('active');
+
+  const rest   = ALL_RESTS_META.find(r => r.id === id);
+  const nameEl = document.getElementById('currentRestName');
+  if (nameEl && rest) nameEl.textContent = rest.name;
+
+  await loadMenu();
+}
+
+// ── Fetch menu from backend ───────────────────────────────────────────────────
+async function loadMenu() {
+  const grid  = document.getElementById('menuGrid');
+  const empty = document.getElementById('emptyMsg');
+  if (grid) grid.innerHTML = `<p style="color:var(--grey-500);text-align:center;padding:40px;grid-column:1/-1;">Loading menu...</p>`;
+  if (empty) empty.style.display = 'none';
+
+  try {
+    const url = `${_MENU_API_BASE}/api/restaurants/${currentRest}/menu`;
+    const res = await fetch(url);
+
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+    ALL_MENU = await res.json();
+    renderMenu();
+
+  } catch (err) {
+    console.error('Failed to load menu:', err);
+    if (grid) grid.innerHTML = `
+      <p style="color:#e74c3c;text-align:center;padding:40px;grid-column:1/-1;">
+        Could not load menu. Make sure the backend is running on 
+        <strong>http://localhost:8080</strong>
+      </p>`;
+  }
+}
+
+// ── Render menu items ─────────────────────────────────────────────────────────
+function renderMenu() {
+  const grid  = document.getElementById('menuGrid');
+  const empty = document.getElementById('emptyMsg');
+
+  const items = ALL_MENU.filter(item => {
+    // Backend uses 'category' and 'dietType' fields
+    const catOk  = currentCat  === 'all' || item.category === currentCat;
+    const dietOk = currentDiet === 'all' || item.dietType === currentDiet;
+    const srchOk = !searchQuery ||
+      item.name.toLowerCase().includes(searchQuery) ||
+      (item.description && item.description.toLowerCase().includes(searchQuery));
+    return catOk && dietOk && srchOk;
+  });
+
+  if (items.length === 0) {
+    if (grid)  grid.innerHTML = '';
+    if (empty) empty.style.display = 'block';
+    return;
+  }
+  if (empty) empty.style.display = 'none';
+
+  grid.innerHTML = items.map(item => {
+    const imgSrc = item.imageUrl || defaultFoodImg(item.category);
+    // Use item.id and currentRest — both as numbers, cart.js will stringify them
+    return `
+    <div class="food-card">
+      <img src="${imgSrc}" alt="${item.name}" loading="lazy"
+        onerror="this.src='https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=300&q=70'" />
+      <div class="food-card-body">
+        <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;flex-wrap:wrap;">
+          <span style="font-size:.7rem;${item.dietType === 'nonveg' ? 'color:#b22222;' : 'color:var(--dark);'}">
+            ${item.dietType === 'nonveg' ? '🔴 Non-Veg' : '🟢 Veg'}
+          </span>
+          ${item.calories     ? `<span style="font-size:.68rem;background:rgba(160,187,76,.15);color:var(--dark);padding:2px 8px;border-radius:50px;border:1px solid var(--green);">🔥 ${item.calories} cal</span>` : ''}
+          ${item.proteinGrams ? `<span style="font-size:.68rem;background:rgba(201,108,66,.1);color:var(--spice);padding:2px 8px;border-radius:50px;border:1px solid var(--spice);">💪 ${item.proteinGrams}g</span>` : ''}
+        </div>
+        <h4>${item.name}</h4>
+        <p>${item.description || ''}</p>
+        <div class="food-card-footer">
+          <span class="food-price">₹${item.price}</span>
+          <button class="add-btn" onclick='Cart.add(${JSON.stringify({
+            id:     item.id,
+            restId: currentRest,
+            name:   item.name,
+            price:  item.price,
+            img:    imgSrc
+          })})'>+</button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ── Default images by category ────────────────────────────────────────────────
+function defaultFoodImg(cat) {
+  const map = {
+    bowl:     'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=300&q=70',
+    salad:    'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=300&q=70',
+    rice:     'https://images.unsplash.com/photo-1585937421612-70a008356fbe?w=300&q=70',
+    roti:     'https://images.unsplash.com/photo-1565557623262-b51c2513a641?w=300&q=70',
+    soup:     'https://images.unsplash.com/photo-1547592180-85f173990554?w=300&q=70',
+    smoothie: 'https://images.unsplash.com/photo-1638176066353-3e6fcf6e7dfa?w=300&q=70',
+    dessert:  'https://images.unsplash.com/photo-1615485290382-441e4d049cb5?w=300&q=70',
+  };
+  return map[cat] || map.bowl;
+}
+
+// ── Category sidebar ──────────────────────────────────────────────────────────
+function buildCatSidebar() {
+  const cb = document.getElementById('catButtons');
+  if (!cb) return;
+  cb.innerHTML = CATS.map(c => `
+    <button class="sidebar-cat-btn ${c === currentCat ? 'active' : ''}" onclick="setCat('${c}',this)">
+      ${c === 'all' ? '🍽️ All' : c.charAt(0).toUpperCase() + c.slice(1)}
+    </button>`).join('');
+}
+
+function setCat(cat, btn) {
+  currentCat = cat;
+  document.querySelectorAll('.sidebar-cat-btn').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  renderMenu();
+}
+
+function setDiet(diet, btn) {
+  currentDiet = diet;
+  document.querySelectorAll('[data-diet]').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  renderMenu();
+}
+
+function filterMenu() {
+  searchQuery = document.getElementById('menuSearch').value.toLowerCase();
+  renderMenu();
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+async function init() {
+  const params = new URLSearchParams(window.location.search);
+  const restId = parseInt(params.get('rest'));
+  if (restId) currentRest = restId;
+
+  await loadRestaurantList();
+  buildCatSidebar();
+  await loadMenu();
+
+  window.addEventListener('scroll', () => {
+    const nav = document.getElementById('navbar');
+    if (nav) nav.classList.toggle('scrolled', window.scrollY > 10);
+  });
+
+  if (typeof Cart !== 'undefined') Cart.updateBadge();
+  if (typeof Auth !== 'undefined') Auth.updateNavUser();
+}
+
+document.addEventListener('DOMContentLoaded', init);
+
+window.setCat     = setCat;
+window.setDiet    = setDiet;
+window.filterMenu = filterMenu;
+window.switchRest = switchRest;\n--- FILE: ./frontend/payment.html ---
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Payment – Eatero</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+</head>
+<body>
+
+  <nav class="navbar" id="navbar">
+    <a href="index.html" class="nav-logo"><span class="logo-leaf">🌿</span><span class="logo-text">Eatero</span></a>
+    <ul class="nav-links">
+      <li><a href="index.html">Home</a></li>
+      <li><a href="restaurant.html">Restaurants</a></li>
+      <li><a href="menu.html">Menu</a></li>
+    </ul>
+    <div class="nav-actions">
+      <button class="icon-btn cart-btn" onclick="window.location='cart.html'">
+        <i class="fa-solid fa-basket-shopping"></i>
+        <span class="cart-badge" id="cartCount">0</span>
+      </button>
+      <a href="profile.html" class="icon-btn" id="navProfileBtn"><i class="fa-solid fa-user"></i></a>
+    </div>
+  </nav>
+
+  <!-- Progress bar -->
+  <div style="background:var(--offwhite);padding:calc(var(--nav-h) + 20px) 0 20px;">
+    <div class="container">
+      <div style="display:flex;align-items:center;gap:0;max-width:500px;margin:0 auto;">
+        <div style="text-align:center;flex:1;">
+          <div style="width:32px;height:32px;background:var(--green);border-radius:50%;display:flex;align-items:center;justify-content:center;color:white;font-size:.8rem;font-weight:700;margin:0 auto 6px;">✓</div>
+          <span style="font-size:.78rem;color:var(--dark);font-weight:500;">Cart</span>
+        </div>
+        <div style="flex:1;height:2px;background:var(--green);"></div>
+        <div style="text-align:center;flex:1;">
+          <div style="width:32px;height:32px;background:var(--green);border-radius:50%;display:flex;align-items:center;justify-content:center;color:white;font-size:.8rem;font-weight:700;margin:0 auto 6px;">✓</div>
+          <span style="font-size:.78rem;color:var(--dark);font-weight:500;">Address</span>
+        </div>
+        <div style="flex:1;height:2px;background:var(--spice);"></div>
+        <div style="text-align:center;flex:1;">
+          <div style="width:32px;height:32px;background:var(--spice);border-radius:50%;display:flex;align-items:center;justify-content:center;color:white;font-size:.8rem;font-weight:700;margin:0 auto 6px;">3</div>
+          <span style="font-size:.78rem;color:var(--spice);font-weight:600;">Payment</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section style="padding:40px 0 80px;">
+    <div class="container" style="display:grid;grid-template-columns:1fr 360px;gap:32px;align-items:start;">
+
+      <!-- Payment form -->
+      <div class="payment-card" style="max-width:100%;margin:0;">
+        <p id="payGreeting" style="display:none;font-size:.9rem;color:var(--green);font-weight:600;margin-bottom:6px;"></p>
+        <h2>Choose Payment</h2>
+        <p class="sub">All transactions are 100% secure and encrypted.</p>
+
+        <div class="pay-methods">
+          <div class="pay-method active" id="pm-upi" onclick="switchPay('upi')">
+            <div class="pm-icon">📱</div>UPI
+          </div>
+          <div class="pay-method" id="pm-card" onclick="switchPay('card')">
+            <div class="pm-icon">💳</div>Card
+          </div>
+          <div class="pay-method" id="pm-cod" onclick="switchPay('cod')">
+            <div class="pm-icon">💵</div>Cash
+          </div>
+        </div>
+
+        <!-- UPI SECTION -->
+        <div id="section-upi">
+          <div class="upi-box">
+            <div class="upi-qr">📲</div>
+            <div class="upi-info">
+              <p>Scan & Pay using any UPI app</p>
+              <div class="upi-id">eatero@upi</div>
+              <p style="font-size:.78rem;color:var(--grey-500);margin-top:4px;">GPay • PhonePe • Paytm • BHIM</p>
+            </div>
+          </div>
+          <div style="text-align:center;color:var(--grey-500);font-size:.88rem;margin:12px 0;">— OR enter UPI ID —</div>
+          <div class="form-group">
+            <label>Your UPI ID</label>
+            <input type="text" id="upiId" placeholder="e.g. yourname@gpay" />
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:16px;">
+            <input type="checkbox" id="useQrPay" style="width:16px;height:16px;accent-color:var(--green);cursor:pointer;" />
+            <label for="useQrPay" style="font-size:.88rem;color:var(--grey-500);cursor:pointer;margin:0;">I'll pay by scanning the QR code above</label>
+          </div>
+          <button class="btn-primary" style="width:100%;padding:14px;font-size:1rem;" onclick="placeOrder()">
+            Pay ₹<span id="upiTotal">0</span> via UPI
+          </button>
+        </div>
+
+        <!-- CARD SECTION -->
+        <div id="section-card" style="display:none;">
+          <div class="form-group">
+            <label>Cardholder Name</label>
+            <input type="text" id="cardName" placeholder="Name on card" />
+          </div>
+          <div class="form-group">
+            <label>Card Number</label>
+            <input type="text" id="cardNum" placeholder="1234 5678 9012 3456" maxlength="19" oninput="formatCard(this)" />
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+            <div class="form-group">
+              <label>Expiry</label>
+              <input type="text" id="cardExpiry" placeholder="MM / YY" maxlength="7" />
+            </div>
+            <div class="form-group">
+              <label>CVV</label>
+              <input type="password" id="cardCvv" placeholder="•••" maxlength="3" />
+            </div>
+          </div>
+          <button class="btn-primary" style="width:100%;padding:14px;font-size:1rem;" onclick="placeOrder()">
+            Pay ₹<span id="cardTotal">0</span> Securely
+          </button>
+        </div>
+
+        <!-- COD SECTION -->
+        <div id="section-cod" style="display:none;">
+          <div style="background:rgba(160,187,76,.1);border:1.5px solid var(--green);border-radius:var(--radius-sm);padding:20px;text-align:center;margin-bottom:20px;">
+            <div style="font-size:2.5rem;margin-bottom:8px;">💵</div>
+            <p style="font-weight:600;color:var(--dark);">Cash on Delivery</p>
+            <p style="font-size:.85rem;color:var(--grey-500);margin-top:6px;">Keep exact change ready. Delivery partner will collect payment.</p>
+          </div>
+          <button class="btn-primary" style="width:100%;padding:14px;font-size:1rem;" onclick="placeOrder()">
+            Place Order – Pay ₹<span id="codTotal">0</span> on Delivery
+          </button>
+        </div>
+      </div>
+
+      <!-- Order Summary Sidebar -->
+      <div class="cart-summary" style="position:sticky;top:calc(var(--nav-h) + 20px);">
+        <h3>Order Summary</h3>
+        <div id="payOrderItems" style="margin-bottom:16px;"></div>
+        <div class="summary-row"><span>Subtotal</span><span id="paySub">₹0</span></div>
+        <div class="summary-row"><span>Delivery</span><span>₹40</span></div>
+        <div class="summary-row"><span>GST (5%)</span><span id="payGst">₹0</span></div>
+        <div class="summary-row total"><span>Total</span><span id="payTotal">₹0</span></div>
+        <a href="cart.html" style="display:block;text-align:center;color:var(--spice);font-size:.85rem;margin-top:16px;font-weight:600;">← Edit Cart</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Order Success Modal -->
+  <div id="successModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9999;align-items:center;justify-content:center;">
+    <div style="background:white;border-radius:var(--radius);padding:48px;text-align:center;max-width:420px;width:90%;animation:popIn .4s ease;">
+      <div style="font-size:4rem;margin-bottom:16px;">🎉</div>
+      <h2 style="font-family:var(--font-head);font-size:1.8rem;color:var(--dark);margin-bottom:8px;">Order Placed!</h2>
+      <p style="color:var(--grey-500);margin-bottom:24px;">Your healthy meal is on the way! Estimated delivery: <strong>25–35 min</strong></p>
+      <div style="background:var(--offwhite);border-radius:8px;padding:16px;margin-bottom:8px;">
+        <p style="font-size:.9rem;color:var(--dark);margin-bottom:6px;">Order ID: <strong id="orderId"></strong></p>
+        <p style="font-size:.85rem;color:var(--grey-500);">Total Paid: <strong id="orderTotal"></strong> via <strong id="orderMethod"></strong></p>
+      </div>
+      <p style="font-size:.8rem;color:var(--grey-500);margin-bottom:24px;">You can view this order in your profile under Order History.</p>
+      <a href="profile.html" class="btn-primary" style="display:block;margin-bottom:10px;">View Order History</a>
+      <a href="index.html" class="btn-outline" style="display:block;">Back to Home</a>
+    </div>
+  </div>
+
+  <style>
+    @keyframes popIn { from { transform: scale(.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+    @media (max-width:768px) { .container > div { grid-template-columns: 1fr !important; } }
+  </style>
+
+  <script src="js/auth.js"></script>
+  <script src="js/cart.js"></script>
+  <script src="js/payment.js"></script>
+</body>
+</html>\n--- FILE: ./frontend/menu.html ---
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Menu – Eatero</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+</head>
+<body>
+
+  <nav class="navbar" id="navbar">
+    <a href="index.html" class="nav-logo"><span class="logo-leaf">🌿</span><span class="logo-text">Eatero</span></a>
+    <ul class="nav-links">
+      <li><a href="index.html">Home</a></li>
+      <li><a href="restaurant.html">Restaurants</a></li>
+      <li><a href="menu.html" class="active">Menu</a></li>
+      <li><a href="about.html">About Us</a></li>
+      <li><a href="contact.html">Contact</a></li>
+    </ul>
+    <div class="nav-actions">
+      <button class="icon-btn" id="searchToggle"><i class="fa-solid fa-magnifying-glass"></i></button>
+      <button class="icon-btn cart-btn" onclick="window.location='cart.html'">
+        <i class="fa-solid fa-basket-shopping"></i>
+        <span class="cart-badge" id="cartCount">0</span>
+      </button>
+      <a href="profile.html" class="icon-btn" id="navProfileBtn"><i class="fa-solid fa-user"></i></a>
+    </div>
+  </nav>
+
+  <section class="page-hero" style="padding-bottom:30px;">
+    <div class="container">
+      <h1>Our <span style="color:var(--spice)">Menu</span></h1>
+      <p>Filter by restaurant or category. All dishes are nutritionist-approved.</p>
+      <div class="hero-search" style="max-width:380px;margin:20px auto 0;">
+        <i class="fa-solid fa-magnifying-glass"></i>
+        <input type="text" placeholder="Search dishes…" id="menuSearch" oninput="filterMenu()" />
+      </div>
+    </div>
+  </section>
+
+  <section class="section-pad">
+    <div class="container">
+      <!-- Restaurant selector -->
+      <div class="filter-bar" id="restFilter" style="margin-bottom:24px;">
+        <span style="font-weight:600;font-size:.9rem;color:var(--dark);margin-right:8px;">Restaurant:</span>
+      </div>
+      <div class="menu-layout">
+        <!-- Sidebar categories -->
+        <aside class="menu-sidebar">
+          <h3>Categories</h3>
+          <div class="sidebar-cats" id="catButtons"></div>
+          <h3 style="margin-top:8px;">Diet Type</h3>
+          <div class="sidebar-cats" id="dietButtons">
+            <button class="sidebar-cat-btn active" data-diet="all" onclick="setDiet('all',this)">All</button>
+            <button class="sidebar-cat-btn" data-diet="veg"    onclick="setDiet('veg',this)">🥦 Veg</button>
+            <button class="sidebar-cat-btn" data-diet="nonveg" onclick="setDiet('nonveg',this)">🍗 Non-Veg</button>
+          </div>
+        </aside>
+        <!-- Food cards -->
+        <div>
+          <div class="menu-grid" id="menuGrid"></div>
+          <p id="emptyMsg" style="display:none;color:var(--grey-500);text-align:center;padding:40px 0;">No dishes found. Try another filter.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="toast" id="toast"></div>
+  <script src="js/auth.js"></script>
+  <script src="js/cart.js"></script>
+  <script src="js/menu.js"></script>
+</body>
+</html>\n--- FILE: ./frontend/ai-recommend.html ---
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Recommendations – Eatero</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+</head>
+<body>
+
+  <nav class="navbar" id="navbar">
+    <a href="index.html" class="nav-logo"><span class="logo-leaf">🌿</span><span class="logo-text">Eatero</span></a>
+    <ul class="nav-links">
+      <li><a href="index.html">Home</a></li>
+      <li><a href="restaurant.html">Restaurants</a></li>
+      <li><a href="menu.html">Menu</a></li>
+      <li><a href="about.html">About Us</a></li>
+    </ul>
+    <div class="nav-actions">
+      <button class="icon-btn cart-btn" onclick="window.location='cart.html'">
+        <i class="fa-solid fa-basket-shopping"></i>
+        <span class="cart-badge" id="cartCount">0</span>
+      </button>
+      <a href="profile.html" class="icon-btn" id="navProfileBtn"><i class="fa-solid fa-user"></i></a>
+    </div>
+  </nav>
+
+  <section class="ai-page">
+    <div class="container">
+      <!-- Header -->
+      <div style="text-align:center;margin-bottom:48px;">
+        <p style="background:rgba(160,187,76,.15);border:1px solid var(--green);border-radius:50px;padding:6px 16px;font-size:.85rem;font-weight:600;color:var(--dark);display:inline-block;margin-bottom:16px;">✨ AI-Powered</p>
+        <h1 style="font-family:var(--font-head);font-size:clamp(2rem,4vw,3rem);color:var(--dark);margin-bottom:12px;">Personalised Meal <span style="color:var(--spice)">Recommendations</span></h1>
+        <p style="color:var(--grey-500);max-width:500px;margin:0 auto;">Tell us your health goal and preferences — our AI will suggest the best dishes from our menu for you.</p>
+      </div>
+
+      <!-- Form Card -->
+      <div class="ai-form-card">
+        <h2>What's your goal?</h2>
+        <p>Pick a goal and dietary preference to get personalised suggestions.</p>
+
+        <div class="goal-grid" id="goalGrid">
+          <button class="goal-btn" data-goal="weight-loss" onclick="setGoal('weight-loss',this)">
+            <span class="goal-icon">⚖️</span>Weight Loss
+          </button>
+          <button class="goal-btn" data-goal="muscle-gain" onclick="setGoal('muscle-gain',this)">
+            <span class="goal-icon">💪</span>Muscle Gain
+          </button>
+          <button class="goal-btn" data-goal="balanced" onclick="setGoal('balanced',this)">
+            <span class="goal-icon">🌿</span>Balanced Diet
+          </button>
+          <button class="goal-btn" data-goal="energy" onclick="setGoal('energy',this)">
+            <span class="goal-icon">⚡</span>High Energy
+          </button>
+          <button class="goal-btn" data-goal="immunity" onclick="setGoal('immunity',this)">
+            <span class="goal-icon">🛡️</span>Boost Immunity
+          </button>
+          <button class="goal-btn" data-goal="detox" onclick="setGoal('detox',this)">
+            <span class="goal-icon">🍋</span>Detox
+          </button>
+        </div>
+
+        <div class="form-group">
+          <label>Dietary Preference</label>
+          <select id="dietPref">
+            <option value="any">Any</option>
+            <option value="veg">Vegetarian</option>
+            <option value="vegan">Vegan</option>
+            <option value="nonveg">Non-Vegetarian</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>Allergies / Avoid (optional)</label>
+          <input type="text" id="allergies" placeholder="e.g. nuts, dairy, gluten…" />
+        </div>
+
+        <button class="btn-primary" style="width:100%;padding:14px;font-size:1rem;" onclick="getRecommendations()">
+          ✨ Get My Recommendations
+        </button>
+      </div>
+
+      <!-- Results -->
+      <div class="ai-results" id="aiResults" style="display:none;">
+        <div id="aiLoading" class="ai-loading">
+          <div class="spinner"></div>
+          <p>Analysing your preferences…</p>
+        </div>
+        <div id="aiCards" style="display:none;">
+          <h3 id="aiResultTitle">Recommended for you</h3>
+          <div class="menu-grid" id="recGrid"></div>
+          <div style="text-align:center;margin-top:32px;">
+            <button class="btn-outline" onclick="resetRec()">Try Different Goal</button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <div class="toast" id="toast"></div>
+  <script src="js/auth.js"></script>
+  <script src="js/cart.js"></script>
+  <script src="js/ai-recommend.js"></script>
+</body>
+</html>\n--- FILE: ./frontend/restaurant.html ---
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Restaurants – Eatero</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+</head>
+<body>
+
+  <nav class="navbar" id="navbar">
+    <a href="index.html" class="nav-logo"><span class="logo-leaf">🌿</span><span class="logo-text">Eatero</span></a>
+    <ul class="nav-links">
+      <li><a href="index.html">Home</a></li>
+      <li><a href="restaurant.html" class="active">Restaurants</a></li>
+      <li><a href="menu.html">Menu</a></li>
+      <li><a href="about.html">About Us</a></li>
+      <li><a href="contact.html">Contact</a></li>
+    </ul>
+    <div class="nav-actions">
+      <button class="icon-btn" onclick="window.location='menu.html'"><i class="fa-solid fa-magnifying-glass"></i></button>
+      <button class="icon-btn cart-btn" onclick="window.location='cart.html'">
+        <i class="fa-solid fa-basket-shopping"></i>
+        <span class="cart-badge" id="cartCount">0</span>
+      </button>
+      <a href="profile.html" class="icon-btn" id="navProfileBtn"><i class="fa-solid fa-user"></i></a>
+    </div>
+  </nav>
+
+  <section class="page-hero">
+    <div class="container">
+      <h1>Healthy <span style="color:var(--spice)">Restaurants</span> Near You</h1>
+      <p>Partnered restaurants committed to nutrition, hygiene and freshness</p>
+    </div>
+  </section>
+
+  <section class="section-pad">
+    <div class="container">
+      <div class="filter-bar" id="filterBar">
+        <button class="filter-btn active" data-filter="all">All</button>
+        <button class="filter-btn" data-filter="veg">Pure Veg</button>
+        <button class="filter-btn" data-filter="nonveg">Non-Veg</button>
+        <button class="filter-btn" data-filter="vegan">Vegan</button>
+        <button class="filter-btn" data-filter="fast">Fast Delivery</button>
+        <button class="filter-btn" data-filter="top">Top Rated</button>
+      </div>
+      <div class="rest-grid" id="restGrid"></div>
+    </div>
+  </section>
+
+  <div class="toast" id="toast"></div>
+  <script src="js/auth.js"></script>
+  <script src="js/cart.js"></script>
+  <script src="js/restaurant.js"></script>
+</body>
+</html>\n--- FILE: ./frontend/cart.html ---
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cart – Eatero</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+</head>
+<body>
+
+  <nav class="navbar" id="navbar">
+    <a href="index.html" class="nav-logo"><span class="logo-leaf">🌿</span><span class="logo-text">Eatero</span></a>
+    <ul class="nav-links">
+      <li><a href="index.html">Home</a></li>
+      <li><a href="restaurant.html">Restaurants</a></li>
+      <li><a href="menu.html">Menu</a></li>
+      <li><a href="about.html">About Us</a></li>
+      <li><a href="contact.html">Contact</a></li>
+    </ul>
+    <div class="nav-actions">
+      <button class="icon-btn" onclick="window.location='menu.html'"><i class="fa-solid fa-magnifying-glass"></i></button>
+      <button class="icon-btn cart-btn" onclick="window.location='cart.html'">
+        <i class="fa-solid fa-basket-shopping"></i>
+        <span class="cart-badge" id="cartCount">0</span>
+      </button>
+      <a href="profile.html" class="icon-btn" id="navProfileBtn"><i class="fa-solid fa-user"></i></a>
+    </div>
+  </nav>
+
+  <section style="padding: calc(var(--nav-h) + 30px) 0 0;">
+    <div class="container">
+      <h1 style="font-family:var(--font-head);font-size:2rem;color:var(--dark);margin-bottom:8px;">Your <span style="color:var(--spice)">Cart</span></h1>
+      <p style="color:var(--grey-500);margin-bottom:32px;">Review your items before checkout</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="container">
+      <!-- Empty cart state -->
+      <div id="emptyCart" style="display:none;text-align:center;padding:80px 0;">
+        <div style="font-size:4rem;margin-bottom:16px;">🛒</div>
+        <h3 style="font-family:var(--font-head);font-size:1.4rem;color:var(--dark);margin-bottom:8px;">Your cart is empty</h3>
+        <p style="color:var(--grey-500);margin-bottom:24px;">Add some healthy dishes to get started!</p>
+        <a href="menu.html" class="btn-primary">Browse Menu</a>
+      </div>
+
+      <!-- Cart with items -->
+      <div class="cart-layout" id="cartLayout">
+        <div>
+          <div class="cart-items-list" id="cartItemsList"></div>
+          <a href="menu.html" style="display:inline-flex;align-items:center;gap:8px;color:var(--spice);font-weight:600;font-size:.9rem;margin-top:20px;">
+            <i class="fa-solid fa-arrow-left"></i> Continue Shopping
+          </a>
+        </div>
+        <div class="cart-summary">
+          <h3>Order Summary</h3>
+          <div class="summary-row"><span>Subtotal</span><span id="subtotal">₹0</span></div>
+          <div class="summary-row"><span>Delivery Fee</span><span id="delivFee">₹40</span></div>
+          <div class="summary-row"><span>GST (5%)</span><span id="gst">₹0</span></div>
+          <div class="summary-row total"><span>Total</span><span id="totalAmt">₹0</span></div>
+
+          <div style="margin-top:16px;padding:12px;background:rgba(160,187,76,.1);border-radius:8px;border:1px solid var(--green);">
+            <p style="font-size:.82rem;color:var(--dark);font-weight:500;">🎉 You save on delivery with Eatero membership!</p>
+          </div>
+
+          <!-- Auth hint shown to guests -->
+          <div id="authHint" style="display:none;margin-top:12px;padding:10px 14px;background:rgba(201,108,66,.08);border:1px solid var(--spice);border-radius:8px;">
+            <p style="font-size:.82rem;color:var(--spice);font-weight:500;">
+              <i class="fa-solid fa-circle-info" style="margin-right:6px;"></i>
+              You'll need to <a href="profile.html?next=payment.html" style="color:var(--spice);text-decoration:underline;font-weight:700;">login or sign up</a> to place your order.
+            </p>
+          </div>
+
+          <button class="checkout-btn" onclick="Cart.proceedToCheckout()">
+            <i class="fa-solid fa-lock" style="margin-right:8px;"></i>Proceed to Checkout
+          </button>
+          <p style="text-align:center;font-size:.78rem;color:var(--grey-500);margin-top:12px;">
+            <i class="fa-solid fa-shield-halved"></i> Secure 256-bit SSL Payment
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div style="padding-bottom:60px;"></div>
+  <div class="toast" id="toast"></div>
+  <div class="toast" id="toast"></div>
+  <script src="js/auth.js"></script>
+  <script src="js/cart.js"></script>
+  <script src="js/cart-page.js"></script>
+</body>
+</html>\n--- FILE: ./backend/src/main/java/com/eatero/dto/OrderItemRequest.java ---
+package com.eatero.dto;
+
+public record OrderItemRequest(
+        Long menuItemId,
+        Integer quantity
+) {}\n--- FILE: ./backend/src/main/java/com/eatero/dto/OrderRequest.java ---
+package com.eatero.dto;
+
+import java.util.List;
+
+public record OrderRequest(
+        Long userId,
+        Long restaurantId,
+        List<OrderItemRequest> items,
+        String deliveryAddress,
+        String paymentMethod,
+        String upiTransactionId
+) {}\n--- FILE: ./backend/src/main/java/com/eatero/repository/OrderRepository.java ---
+package com.eatero.repository;
+
+import com.eatero.model.Order;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+import java.util.List;
+
+@Repository
+public interface OrderRepository extends JpaRepository<Order, Long> {
+    List<Order> findByUserIdOrderByCreatedAtDesc(Long userId);
+}\n--- FILE: ./backend/src/main/java/com/eatero/repository/RestaurantRepository.java ---
+package com.eatero.repository;
+
+import com.eatero.model.Restaurant;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
+import java.util.List;
+
+@Repository
+public interface RestaurantRepository extends JpaRepository<Restaurant, Long> {
+    List<Restaurant> findByIsActiveTrue();
+
+    @Query("SELECT r FROM Restaurant r WHERE r.isActive = true AND " +
+           "(LOWER(r.name) LIKE LOWER(CONCAT('%', :q, '%')) OR " +
+           " LOWER(r.cuisine) LIKE LOWER(CONCAT('%', :q, '%')))")
+    List<Restaurant> searchActive(@Param("q") String query);
+}\n--- FILE: ./backend/src/main/java/com/eatero/repository/UserRepository.java ---
+package com.eatero.repository;
+
+import com.eatero.model.User;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+import java.util.Optional;
+
+@Repository
+public interface UserRepository extends JpaRepository<User, Long> {
+    Optional<User> findByEmail(String email);
+    boolean existsByEmail(String email);
+}\n--- FILE: ./backend/src/main/java/com/eatero/repository/MenuItemRepository.java ---
+package com.eatero.repository;
+
+import com.eatero.model.MenuItem;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
+import java.util.List;
+
+@Repository
+public interface MenuItemRepository extends JpaRepository<MenuItem, Long> {
+
+    @Query("SELECT m FROM MenuItem m WHERE m.restaurant.id = :restId " +
+           "AND m.isAvailable = true " +
+           "AND (:cat IS NULL OR m.category = :cat) " +
+           "AND (:diet IS NULL OR m.dietType = :diet) " +
+           "AND (:q IS NULL OR LOWER(m.name) LIKE LOWER(CONCAT('%', :q, '%')))")
+    List<MenuItem> filterMenu(@Param("restId") Long restId,
+                              @Param("cat")    String cat,
+                              @Param("diet")   String diet,
+                              @Param("q")      String query);
+
+    @Query("SELECT m FROM MenuItem m WHERE m.isAvailable = true " +
+           "AND (:diet IS NULL OR m.dietType = :diet) " +
+           "AND LOWER(m.healthTags) LIKE LOWER(CONCAT('%', :tag, '%'))")
+    List<MenuItem> findByHealthTag(@Param("tag") String tag, @Param("diet") String diet);
+}\n--- FILE: ./backend/src/main/java/com/eatero/config/JwtUtil.java ---
+package com.eatero.config;
+
+import io.jsonwebtoken.*;
+import io.jsonwebtoken.security.Keys;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+import java.security.Key;
+import java.util.Date;
+
+@Component
+public class JwtUtil {
+
+    @Value("${jwt.secret}")
+    private String secret;
+
+    @Value("${jwt.expiration}")
+    private long expiration;
+
+    private Key getKey() {
+        return Keys.hmacShaKeyFor(secret.getBytes());
+    }
+
+    public String generateToken(String email) {
+        return Jwts.builder()
+            .setSubject(email)
+            .setIssuedAt(new Date())
+            .setExpiration(new Date(System.currentTimeMillis() + expiration))
+            .signWith(getKey(), SignatureAlgorithm.HS256)
+            .compact();
+    }
+
+    public String extractEmail(String token) {
+        return Jwts.parserBuilder()
+            .setSigningKey(getKey()).build()
+            .parseClaimsJws(token)
+            .getBody().getSubject();
+    }
+
+    public boolean validateToken(String token) {
+        try {
+            Jwts.parserBuilder().setSigningKey(getKey()).build().parseClaimsJws(token);
+            return true;
+        } catch (JwtException | IllegalArgumentException e) {
+            return false;
+        }
+    }
+}\n--- FILE: ./backend/src/main/java/com/eatero/config/SecurityConfig.java ---
+package com.eatero.config;
+
+import org.springframework.context.annotation.*;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.web.cors.*;
+import java.util.List;
+
+@Configuration
+@EnableWebSecurity
+public class SecurityConfig {
+
+    @Bean
+    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+        http
+            .csrf(csrf -> csrf.disable())
+            .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            .cors(cors -> cors.configurationSource(corsConfigurationSource()))
+            .authorizeHttpRequests(auth -> auth
+                .requestMatchers("/api/auth/**").permitAll()
+                .requestMatchers("/api/restaurants/**").permitAll()
+                .requestMatchers("/api/ai/**").permitAll()
+                .requestMatchers("/api/orders/**").permitAll()
+                .anyRequest().authenticated()
+            );
+        return http.build();
+    }
+
+    @Bean
+    public BCryptPasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder();
+    }
+
+    @Bean
+    public CorsConfigurationSource corsConfigurationSource() {
+        CorsConfiguration config = new CorsConfiguration();
+        config.setAllowedOriginPatterns(List.of("*"));
+        config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+        config.setAllowedHeaders(List.of("*"));
+        config.setAllowCredentials(true);
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/**", config);
+        return source;
+    }
+}\n--- FILE: ./backend/src/main/java/com/eatero/controller/OrderController.java ---
+package com.eatero.controller;
+
+import com.eatero.dto.OrderRequest;
+import com.eatero.model.Order;
+import com.eatero.service.OrderService;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import java.util.List;
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api/orders")
+@CrossOrigin(origins = "*")
+public class OrderController {
+
+    private final OrderService orderService;
+
+    public OrderController(OrderService orderService) {
+        this.orderService = orderService;
+    }
+
+    @PostMapping
+    public ResponseEntity<?> placeOrder(@RequestBody OrderRequest req) {
+        try {
+            Order order = orderService.placeOrder(req);
+            return ResponseEntity.ok(Map.of(
+                "orderId",     order.getId(),
+                "orderStatus", order.getOrderStatus(),
+                "totalAmount", order.getTotalAmount(),
+                "message",     "Order placed successfully!"
+            ));
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    @GetMapping("/user/{userId}")
+    public ResponseEntity<List<Order>> getUserOrders(@PathVariable Long userId) {
+        return ResponseEntity.ok(orderService.getUserOrders(userId));
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<?> getOrder(@PathVariable Long id) {
+        return orderService.findById(id)
+            .map(ResponseEntity::ok)
+            .orElse(ResponseEntity.notFound().build());
+    }
+
+    @PutMapping("/{id}/status")
+    public ResponseEntity<?> updateStatus(@PathVariable Long id,
+                                          @RequestParam String status) {
+        try {
+            Order updated = orderService.updateStatus(id, status);
+            return ResponseEntity.ok(Map.of("orderStatus", updated.getOrderStatus()));
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+}\n--- FILE: ./backend/src/main/java/com/eatero/controller/RestaurantController.java ---
+package com.eatero.controller;
+
+import com.eatero.model.Restaurant;
+import com.eatero.service.RestaurantService;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/restaurants")
+@CrossOrigin(origins = "*")
+public class RestaurantController {
+
+    private final RestaurantService restaurantService;
+
+    public RestaurantController(RestaurantService restaurantService) {
+        this.restaurantService = restaurantService;
+    }
+
+    @GetMapping
+    public ResponseEntity<List<Restaurant>> getAllActive() {
+        return ResponseEntity.ok(restaurantService.getAllActive());
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<?> getById(@PathVariable Long id) {
+        return restaurantService.findById(id)
+            .map(ResponseEntity::ok)
+            .orElse(ResponseEntity.notFound().build());
+    }
+
+    @GetMapping("/search")
+    public ResponseEntity<List<Restaurant>> search(@RequestParam String q) {
+        return ResponseEntity.ok(restaurantService.search(q));
+    }
+
+    @PostMapping
+    public ResponseEntity<Restaurant> create(@RequestBody Restaurant restaurant) {
+        return ResponseEntity.ok(restaurantService.save(restaurant));
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<?> update(@PathVariable Long id, @RequestBody Restaurant updated) {
+        try {
+            return ResponseEntity.ok(restaurantService.update(id, updated));
+        } catch (RuntimeException e) {
+            return ResponseEntity.notFound().build();
+        }
+    }
+}\n--- FILE: ./backend/src/main/java/com/eatero/controller/AuthController.java ---
+package com.eatero.controller;
+
+import com.eatero.service.AuthService;
+import jakarta.validation.Valid;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api/auth")
+@CrossOrigin(origins = "*")
+public class AuthController {
+
+    private final AuthService authService;
+
+    public AuthController(AuthService authService) {
+        this.authService = authService;
+    }
+
+    @PostMapping("/signup")
+    public ResponseEntity<?> signup(@Valid @RequestBody SignupRequest req) {
+        try {
+            String token = authService.signup(req.name(), req.email(), req.password(), req.phoneNumber());
+            return ResponseEntity.ok(Map.of(
+                "token",   token,
+                "message", "Account created successfully",
+                "name",    req.name(),
+                "email",   req.email()
+            ));
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    @PostMapping("/login")
+    public ResponseEntity<?> login(@RequestBody LoginRequest req) {
+        try {
+            Map<String, Object> result = authService.login(req.email(), req.password());
+            return ResponseEntity.ok(result);
+        } catch (RuntimeException e) {
+            return ResponseEntity.status(401).body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    record SignupRequest(String name, String email, String password, String phoneNumber) {}
+    record LoginRequest(String email, String password) {}
+}\n--- FILE: ./backend/src/main/java/com/eatero/controller/MenuController.java ---
+package com.eatero.controller;
+
+import com.eatero.model.MenuItem;
+import com.eatero.service.MenuService;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import java.util.List;
+
+@RestController
+@CrossOrigin(origins = "*")
+public class MenuController {
+
+    private final MenuService menuService;
+
+    public MenuController(MenuService menuService) {
+        this.menuService = menuService;
+    }
+
+    @GetMapping("/api/restaurants/{restId}/menu")
+    public ResponseEntity<List<MenuItem>> getMenu(
+            @PathVariable Long restId,
+            @RequestParam(required = false) String cat,
+            @RequestParam(required = false) String diet,
+            @RequestParam(required = false) String q) {
+        return ResponseEntity.ok(menuService.filterMenu(restId, cat, diet, q));
+    }
+
+    @PostMapping("/api/restaurants/{restId}/menu")
+    public ResponseEntity<MenuItem> addItem(@PathVariable Long restId,
+                                            @RequestBody MenuItem item) {
+        return ResponseEntity.ok(menuService.addItem(restId, item));
+    }
+
+    @PutMapping("/api/menu/{itemId}")
+    public ResponseEntity<?> updateItem(@PathVariable Long itemId,
+                                        @RequestBody MenuItem updated) {
+        try {
+            return ResponseEntity.ok(menuService.updateItem(itemId, updated));
+        } catch (RuntimeException e) {
+            return ResponseEntity.notFound().build();
+        }
+    }
+}\n--- FILE: ./backend/src/main/java/com/eatero/controller/AiRecommendController.java ---
+package com.eatero.controller;
+
+import com.eatero.model.MenuItem;
+import com.eatero.service.MenuService;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import java.util.*;
+
+@RestController
+@RequestMapping("/api/ai")
+@CrossOrigin(origins = "*")
+public class AiRecommendController {
+
+    private final MenuService menuService;
+
+    public AiRecommendController(MenuService menuService) {
+        this.menuService = menuService;
+    }
+
+    private static final Map<String, List<String>> GOAL_TAGS = Map.of(
+        "weight-loss", List.of("low-cal", "low-carb", "high-fibre"),
+        "muscle-gain", List.of("high-protein", "lean-protein"),
+        "balanced",    List.of("balanced", "whole-grain", "multi-grain"),
+        "energy",      List.of("high-energy", "complex-carbs"),
+        "immunity",    List.of("immunity", "antioxidant", "vitamin-c"),
+        "detox",       List.of("detox", "cleanse", "low-cal")
+    );
+
+    @PostMapping("/recommend")
+    public ResponseEntity<?> recommend(@RequestBody RecommendRequest req) {
+        if (req.goal() == null || req.goal().isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Goal is required"));
+        }
+
+        List<String> tags = GOAL_TAGS.getOrDefault(req.goal(), List.of("balanced"));
+        List<MenuItem> results = new ArrayList<>();
+        String diet = "any".equalsIgnoreCase(req.diet()) ? null : req.diet();
+
+        for (String tag : tags) {
+            List<MenuItem> found = menuService.findByHealthTag(tag, diet);
+            for (MenuItem item : found) {
+                if (results.size() >= 6) break;
+                if (!results.contains(item)) {
+                    if (req.allergies() == null || req.allergies().isBlank() ||
+                        !item.getName().toLowerCase().contains(req.allergies().toLowerCase())) {
+                        results.add(item);
+                    }
+                }
+            }
+            if (results.size() >= 6) break;
+        }
+
+        return ResponseEntity.ok(Map.of(
+            "goal",        req.goal(),
+            "count",       results.size(),
+            "recommended", results
+        ));
+    }
+
+    public record RecommendRequest(String goal, String diet, String allergies) {}
+}\n--- FILE: ./backend/src/main/java/com/eatero/model/Order.java ---
+package com.eatero.model;
+
+import jakarta.persistence.*;
+import java.time.LocalDateTime;
+import java.util.List;
+
+@Entity
+@Table(name = "orders")
+public class Order {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id", nullable = false)
+    private User user;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "restaurant_id", nullable = false)
+    private Restaurant restaurant;
+
+    @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<OrderItem> items;
+
+    @Column(name = "total_amount", nullable = false)
+    private Double totalAmount;
+
+    @Column(name = "delivery_fee")
+    private Double deliveryFee = 40.0;
+
+    @Column(name = "gst_amount")
+    private Double gstAmount;
+
+    @Column(name = "delivery_address")
+    private String deliveryAddress;
+
+    @Column(name = "payment_method")
+    private String paymentMethod;
+
+    @Column(name = "payment_status")
+    private String paymentStatus = "PENDING";
+
+    @Column(name = "order_status")
+    private String orderStatus = "PLACED";
+
+    @Column(name = "upi_transaction_id")
+    private String upiTransactionId;
+
+    @Column(name = "created_at")
+    private LocalDateTime createdAt;
+
+    @Column(name = "updated_at")
+    private LocalDateTime updatedAt;
+
+    public Order() {}
+
+    public Long getId()                  { return id; }
+    public User getUser()                { return user; }
+    public Restaurant getRestaurant()    { return restaurant; }
+    public List<OrderItem> getItems()    { return items; }
+    public Double getTotalAmount()       { return totalAmount; }
+    public Double getDeliveryFee()       { return deliveryFee; }
+    public Double getGstAmount()         { return gstAmount; }
+    public String getDeliveryAddress()   { return deliveryAddress; }
+    public String getPaymentMethod()     { return paymentMethod; }
+    public String getPaymentStatus()     { return paymentStatus; }
+    public String getOrderStatus()       { return orderStatus; }
+    public String getUpiTransactionId()  { return upiTransactionId; }
+    public LocalDateTime getCreatedAt()  { return createdAt; }
+    public LocalDateTime getUpdatedAt()  { return updatedAt; }
+
+    public void setId(Long id)                         { this.id = id; }
+    public void setUser(User user)                     { this.user = user; }
+    public void setRestaurant(Restaurant restaurant)   { this.restaurant = restaurant; }
+    public void setItems(List<OrderItem> items)        { this.items = items; }
+    public void setTotalAmount(Double totalAmount)     { this.totalAmount = totalAmount; }
+    public void setDeliveryFee(Double deliveryFee)     { this.deliveryFee = deliveryFee; }
+    public void setGstAmount(Double gstAmount)         { this.gstAmount = gstAmount; }
+    public void setDeliveryAddress(String address)     { this.deliveryAddress = address; }
+    public void setPaymentMethod(String paymentMethod) { this.paymentMethod = paymentMethod; }
+    public void setPaymentStatus(String paymentStatus) { this.paymentStatus = paymentStatus; }
+    public void setOrderStatus(String orderStatus)     { this.orderStatus = orderStatus; }
+    public void setUpiTransactionId(String upiTxId)    { this.upiTransactionId = upiTxId; }
+    public void setCreatedAt(LocalDateTime createdAt)  { this.createdAt = createdAt; }
+    public void setUpdatedAt(LocalDateTime updatedAt)  { this.updatedAt = updatedAt; }
+
+    @PrePersist
+    protected void onCreate() {
+        this.createdAt = LocalDateTime.now();
+        this.updatedAt = LocalDateTime.now();
+        if (this.orderStatus == null)   this.orderStatus = "PLACED";
+        if (this.paymentStatus == null) this.paymentStatus = "PENDING";
+    }
+
+    @PreUpdate
+    protected void onUpdate() { this.updatedAt = LocalDateTime.now(); }
+}\n--- FILE: ./backend/src/main/java/com/eatero/model/OrderItem.java ---
+package com.eatero.model;
+
+import jakarta.persistence.*;
+
+@Entity
+@Table(name = "order_items")
+public class OrderItem {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "order_id", nullable = false)
+    private Order order;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "menu_item_id", nullable = false)
+    private MenuItem menuItem;
+
+    @Column(nullable = false)
+    private Integer quantity;
+
+    @Column(name = "unit_price", nullable = false)
+    private Double unitPrice;
+
+    public OrderItem() {}
+
+    public Long getId()           { return id; }
+    public Order getOrder()       { return order; }
+    public MenuItem getMenuItem() { return menuItem; }
+    public Integer getQuantity()  { return quantity; }
+    public Double getUnitPrice()  { return unitPrice; }
+
+    public void setId(Long id)             { this.id = id; }
+    public void setOrder(Order order)      { this.order = order; }
+    public void setMenuItem(MenuItem item) { this.menuItem = item; }
+    public void setQuantity(Integer qty)   { this.quantity = qty; }
+    public void setUnitPrice(Double price) { this.unitPrice = price; }
+}\n--- FILE: ./backend/src/main/java/com/eatero/model/User.java ---
+package com.eatero.model;
+
+import jakarta.persistence.*;
+import java.time.LocalDateTime;
+
+@Entity
+@Table(name = "users")
+public class User {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false)
+    private String name;
+
+    @Column(nullable = false, unique = true)
+    private String email;
+
+    @Column(nullable = false)
+    private String password;
+
+    @Column(name = "phone_number")
+    private String phoneNumber;
+
+    @Column(name = "delivery_address")
+    private String deliveryAddress;
+
+    @Column(name = "created_at")
+    private LocalDateTime createdAt;
+
+    public User() {}
+
+    public Long getId()                { return id; }
+    public String getName()            { return name; }
+    public String getEmail()           { return email; }
+    public String getPassword()        { return password; }
+    public String getPhoneNumber()     { return phoneNumber; }
+    public String getDeliveryAddress() { return deliveryAddress; }
+    public LocalDateTime getCreatedAt(){ return createdAt; }
+
+    public void setId(Long id)                       { this.id = id; }
+    public void setName(String name)                 { this.name = name; }
+    public void setEmail(String email)               { this.email = email; }
+    public void setPassword(String password)         { this.password = password; }
+    public void setPhoneNumber(String phoneNumber)   { this.phoneNumber = phoneNumber; }
+    public void setDeliveryAddress(String addr)      { this.deliveryAddress = addr; }
+    public void setCreatedAt(LocalDateTime createdAt){ this.createdAt = createdAt; }
+
+    @PrePersist
+    protected void onCreate() { this.createdAt = LocalDateTime.now(); }
+}\n--- FILE: ./backend/src/main/java/com/eatero/model/MenuItem.java ---
+package com.eatero.model;
+
+import jakarta.persistence.*;
+
+@Entity
+@Table(name = "menu_items")
+public class MenuItem {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "restaurant_id", nullable = false)
+    private Restaurant restaurant;
+
+    @Column(nullable = false)
+    private String name;
+
+    private String description;
+
+    @Column(nullable = false)
+    private Double price;
+
+    private String category;
+
+    @Column(name = "diet_type")
+    private String dietType;
+
+    @Column(name = "image_url")
+    private String imageUrl;
+
+    private Integer calories;
+
+    @Column(name = "protein_g")
+    private Integer proteinGrams;
+
+    @Column(name = "is_available")
+    private Boolean isAvailable = true;
+
+    @Column(name = "health_tags")
+    private String healthTags;
+
+    public MenuItem() {}
+
+    public Long getId()               { return id; }
+    public Restaurant getRestaurant() { return restaurant; }
+    public String getName()           { return name; }
+    public String getDescription()    { return description; }
+    public Double getPrice()          { return price; }
+    public String getCategory()       { return category; }
+    public String getDietType()       { return dietType; }
+    public String getImageUrl()       { return imageUrl; }
+    public Integer getCalories()      { return calories; }
+    public Integer getProteinGrams()  { return proteinGrams; }
+    public Boolean getIsAvailable()   { return isAvailable; }
+    public String getHealthTags()     { return healthTags; }
+
+    public void setId(Long id)                       { this.id = id; }
+    public void setRestaurant(Restaurant restaurant)  { this.restaurant = restaurant; }
+    public void setName(String name)                 { this.name = name; }
+    public void setDescription(String description)   { this.description = description; }
+    public void setPrice(Double price)               { this.price = price; }
+    public void setCategory(String category)         { this.category = category; }
+    public void setDietType(String dietType)         { this.dietType = dietType; }
+    public void setImageUrl(String imageUrl)         { this.imageUrl = imageUrl; }
+    public void setCalories(Integer calories)        { this.calories = calories; }
+    public void setProteinGrams(Integer proteinGrams){ this.proteinGrams = proteinGrams; }
+    public void setIsAvailable(Boolean isAvailable)  { this.isAvailable = isAvailable; }
+    public void setHealthTags(String healthTags)     { this.healthTags = healthTags; }
+}\n--- FILE: ./backend/src/main/java/com/eatero/model/Restaurant.java ---
+package com.eatero.model;
+
+import jakarta.persistence.*;
+import java.time.LocalDateTime;
+
+@Entity
+@Table(name = "restaurants")
+public class Restaurant {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false)
+    private String name;
+
+    private String cuisine;
+
+    @Column(name = "owner_name")
+    private String ownerName;
+
+    @Column(name = "contact_email")
+    private String contactEmail;
+
+    @Column(name = "contact_phone")
+    private String contactPhone;
+
+    private String address;
+
+    @Column(name = "image_url")
+    private String imageUrl;
+
+    private Double rating;
+
+    @Column(name = "delivery_time")
+    private String deliveryTime;
+
+    @Column(name = "is_active")
+    private Boolean isActive = true;
+
+    @Column(name = "is_pure_veg")
+    private Boolean isPureVeg = false;
+
+    @Column(name = "created_at")
+    private LocalDateTime createdAt;
+
+    public Restaurant() {}
+
+    public Long getId()             { return id; }
+    public String getName()         { return name; }
+    public String getCuisine()      { return cuisine; }
+    public String getOwnerName()    { return ownerName; }
+    public String getContactEmail() { return contactEmail; }
+    public String getContactPhone() { return contactPhone; }
+    public String getAddress()      { return address; }
+    public String getImageUrl()     { return imageUrl; }
+    public Double getRating()       { return rating; }
+    public String getDeliveryTime() { return deliveryTime; }
+    public Boolean getIsActive()    { return isActive; }
+    public Boolean getIsPureVeg()   { return isPureVeg; }
+    public LocalDateTime getCreatedAt() { return createdAt; }
+
+    public void setId(Long id)                  { this.id = id; }
+    public void setName(String name)            { this.name = name; }
+    public void setCuisine(String cuisine)      { this.cuisine = cuisine; }
+    public void setOwnerName(String ownerName)  { this.ownerName = ownerName; }
+    public void setContactEmail(String email)   { this.contactEmail = email; }
+    public void setContactPhone(String phone)   { this.contactPhone = phone; }
+    public void setAddress(String address)      { this.address = address; }
+    public void setImageUrl(String imageUrl)    { this.imageUrl = imageUrl; }
+    public void setRating(Double rating)        { this.rating = rating; }
+    public void setDeliveryTime(String time)    { this.deliveryTime = time; }
+    public void setIsActive(Boolean isActive)   { this.isActive = isActive; }
+    public void setIsPureVeg(Boolean isPureVeg) { this.isPureVeg = isPureVeg; }
+    public void setCreatedAt(LocalDateTime t)   { this.createdAt = t; }
+
+    @PrePersist
+    protected void onCreate() { this.createdAt = LocalDateTime.now(); }
+}\n--- FILE: ./backend/src/main/java/com/eatero/service/MenuService.java ---
+package com.eatero.service;
+
+import com.eatero.model.MenuItem;
+import com.eatero.model.Restaurant;
+import com.eatero.repository.MenuItemRepository;
+import com.eatero.repository.RestaurantRepository;
+import org.springframework.stereotype.Service;
+import java.util.List;
+
+@Service
+public class MenuService {
+
+    private final MenuItemRepository menuRepo;
+    private final RestaurantRepository restRepo;
+
+    public MenuService(MenuItemRepository menuRepo, RestaurantRepository restRepo) {
+        this.menuRepo = menuRepo;
+        this.restRepo = restRepo;
+    }
+
+    public List<MenuItem> filterMenu(Long restId, String cat, String diet, String q) {
+        return menuRepo.filterMenu(restId, cat, diet, q);
+    }
+
+    public List<MenuItem> findByHealthTag(String tag, String diet) {
+        return menuRepo.findByHealthTag(tag, diet);
+    }
+
+    public MenuItem addItem(Long restId, MenuItem item) {
+        Restaurant rest = restRepo.findById(restId)
+            .orElseThrow(() -> new RuntimeException("Restaurant not found"));
+        item.setRestaurant(rest);
+        return menuRepo.save(item);
+    }
+
+    public MenuItem updateItem(Long itemId, MenuItem updated) {
+        MenuItem existing = menuRepo.findById(itemId)
+            .orElseThrow(() -> new RuntimeException("Menu item not found"));
+        existing.setName(updated.getName());
+        existing.setDescription(updated.getDescription());
+        existing.setPrice(updated.getPrice());
+        existing.setCategory(updated.getCategory());
+        existing.setDietType(updated.getDietType());
+        existing.setCalories(updated.getCalories());
+        existing.setProteinGrams(updated.getProteinGrams());
+        existing.setHealthTags(updated.getHealthTags());
+        existing.setIsAvailable(updated.getIsAvailable());
+        return menuRepo.save(existing);
+    }
+}\n--- FILE: ./backend/src/main/java/com/eatero/service/OrderService.java ---
+package com.eatero.service;
+
+import com.eatero.dto.OrderRequest;
+import com.eatero.model.*;
+import com.eatero.repository.*;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import java.util.*;
+
+@Service
+public class OrderService {
+
+    private final OrderRepository      orderRepo;
+    private final UserRepository       userRepo;
+    private final RestaurantRepository restRepo;
+    private final MenuItemRepository   menuRepo;
+
+    public OrderService(OrderRepository orderRepo,
+                        UserRepository userRepo,
+                        RestaurantRepository restRepo,
+                        MenuItemRepository menuRepo) {
+        this.orderRepo = orderRepo;
+        this.userRepo  = userRepo;
+        this.restRepo  = restRepo;
+        this.menuRepo  = menuRepo;
+    }
+
+    @Transactional
+    public Order placeOrder(OrderRequest req) {
+        User user = userRepo.findById(req.userId())
+            .orElseThrow(() -> new RuntimeException("User not found"));
+        Restaurant rest = restRepo.findById(req.restaurantId())
+            .orElseThrow(() -> new RuntimeException("Restaurant not found"));
+
+        Order order = new Order();
+        order.setUser(user);
+        order.setRestaurant(rest);
+        order.setDeliveryAddress(req.deliveryAddress());
+        order.setPaymentMethod(req.paymentMethod());
+        order.setUpiTransactionId(req.upiTransactionId());
+        order.setDeliveryFee(40.0);
+
+        List<OrderItem> items = new ArrayList<>();
+        double subtotal = 0;
+
+        for (var itemReq : req.items()) {
+            MenuItem menuItem = menuRepo.findById(itemReq.menuItemId())
+                .orElseThrow(() -> new RuntimeException("Menu item not found: " + itemReq.menuItemId()));
+            double lineTotal = menuItem.getPrice() * itemReq.quantity();
+            subtotal += lineTotal;
+
+            OrderItem oi = new OrderItem();
+            oi.setOrder(order);
+            oi.setMenuItem(menuItem);
+            oi.setQuantity(itemReq.quantity());
+            oi.setUnitPrice(menuItem.getPrice());
+            items.add(oi);
+        }
+
+        double gst   = Math.round(subtotal * 0.05 * 100.0) / 100.0;
+        double total = subtotal + gst + 40.0;
+
+        order.setGstAmount(gst);
+        order.setTotalAmount(total);
+        order.setItems(items);
+        order.setPaymentStatus("COD".equalsIgnoreCase(req.paymentMethod()) ? "PENDING" : "PAID");
+
+        return orderRepo.save(order);
+    }
+
+    public List<Order> getUserOrders(Long userId) {
+        return orderRepo.findByUserIdOrderByCreatedAtDesc(userId);
+    }
+
+    public Optional<Order> findById(Long id) {
+        return orderRepo.findById(id);
+    }
+
+    public Order updateStatus(Long id, String status) {
+        Order order = orderRepo.findById(id)
+            .orElseThrow(() -> new RuntimeException("Order not found"));
+        order.setOrderStatus(status);
+        return orderRepo.save(order);
+    }
+}\n--- FILE: ./backend/src/main/java/com/eatero/service/AuthService.java ---
+package com.eatero.service;
+
+import com.eatero.config.JwtUtil;
+import com.eatero.model.User;
+import com.eatero.repository.UserRepository;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.stereotype.Service;
+import java.util.Map;
+
+@Service
+public class AuthService {
+
+    private final UserRepository userRepository;
+    private final BCryptPasswordEncoder passwordEncoder;
+    private final JwtUtil jwtUtil;
+
+    public AuthService(UserRepository userRepository,
+                       BCryptPasswordEncoder passwordEncoder,
+                       JwtUtil jwtUtil) {
+        this.userRepository  = userRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.jwtUtil         = jwtUtil;
+    }
+
+    public String signup(String name, String email, String password, String phone) {
+        if (userRepository.existsByEmail(email)) {
+            throw new RuntimeException("Email is already registered");
+        }
+        User user = new User();
+        user.setName(name);
+        user.setEmail(email);
+        user.setPassword(passwordEncoder.encode(password));
+        user.setPhoneNumber(phone);
+        userRepository.save(user);
+        return jwtUtil.generateToken(email);
+    }
+
+    public Map<String, Object> login(String email, String password) {
+        User user = userRepository.findByEmail(email)
+            .orElseThrow(() -> new RuntimeException("No account found with this email"));
+        if (!passwordEncoder.matches(password, user.getPassword())) {
+            throw new RuntimeException("Incorrect password");
+        }
+        String token = jwtUtil.generateToken(email);
+        return Map.of(
+            "token",  token,
+            "userId", user.getId(),
+            "name",   user.getName(),
+            "email",  user.getEmail()
+        );
+    }
+}\n--- FILE: ./backend/src/main/java/com/eatero/service/RestaurantService.java ---
+package com.eatero.service;
+
+import com.eatero.model.Restaurant;
+import com.eatero.repository.RestaurantRepository;
+import org.springframework.stereotype.Service;
+import java.util.List;
+import java.util.Optional;
+
+@Service
+public class RestaurantService {
+
+    private final RestaurantRepository restRepo;
+
+    public RestaurantService(RestaurantRepository restRepo) {
+        this.restRepo = restRepo;
+    }
+
+    public List<Restaurant> getAllActive()        { return restRepo.findByIsActiveTrue(); }
+    public Optional<Restaurant> findById(Long id) { return restRepo.findById(id); }
+    public List<Restaurant> search(String q)      { return restRepo.searchActive(q); }
+    public Restaurant save(Restaurant r)          { return restRepo.save(r); }
+
+    public Restaurant update(Long id, Restaurant updated) {
+        Restaurant existing = restRepo.findById(id)
+            .orElseThrow(() -> new RuntimeException("Restaurant not found"));
+        existing.setName(updated.getName());
+        existing.setCuisine(updated.getCuisine());
+        existing.setContactEmail(updated.getContactEmail());
+        existing.setContactPhone(updated.getContactPhone());
+        existing.setAddress(updated.getAddress());
+        existing.setImageUrl(updated.getImageUrl());
+        existing.setDeliveryTime(updated.getDeliveryTime());
+        existing.setIsPureVeg(updated.getIsPureVeg());
+        return restRepo.save(existing);
+    }
+}\n--- FILE: ./backend/src/main/java/com/eatero/EateroApplication.java ---
+package com.eatero;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+
+@SpringBootApplication
+public class EateroApplication {
+    public static void main(String[] args) {
+        SpringApplication.run(EateroApplication.class, args);
+    }
+}

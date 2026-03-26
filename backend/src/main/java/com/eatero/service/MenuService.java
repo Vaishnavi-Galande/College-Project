@@ -19,7 +19,18 @@ public class MenuService {
     }
 
     public List<MenuItem> filterMenu(Long restId, String cat, String diet, String q) {
-        return menuRepo.filterMenu(restId, cat, diet, q);
+        boolean hasCat  = cat  != null && !cat.isBlank()  && !cat.equalsIgnoreCase("all");
+        boolean hasDiet = diet != null && !diet.isBlank() && !diet.equalsIgnoreCase("all");
+
+        if (hasCat && hasDiet) {
+            return menuRepo.findByRestaurant_IdAndCategoryAndDietTypeAndIsAvailableTrue(restId, cat, diet);
+        } else if (hasCat) {
+            return menuRepo.findByRestaurant_IdAndCategoryAndIsAvailableTrue(restId, cat);
+        } else if (hasDiet) {
+            return menuRepo.findByRestaurant_IdAndDietTypeAndIsAvailableTrue(restId, diet);
+        } else {
+            return menuRepo.findByRestaurant_IdAndIsAvailableTrue(restId);
+        }
     }
 
     public List<MenuItem> findByHealthTag(String tag, String diet) {

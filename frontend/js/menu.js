@@ -1,10 +1,13 @@
 /**
  * menu.js — Menu page: fetch from backend, category filter, search, add to cart
  * FIX: safe API_BASE access + correct backend field names (category, dietType)
+ * FIX: Better error reporting to diagnose exact failure
  */
 
-// Safety fallback in case auth.js hasn't defined API_BASE yet
-const _MENU_API_BASE = (typeof API_BASE !== 'undefined') ? API_BASE : 'http://localhost:8080';
+// ✅ Wait for auth.js to define API_BASE, with a safe fallback
+function getApiBase() {
+  return (typeof API_BASE !== 'undefined') ? API_BASE : 'http://localhost:8080';
+}
 
 let currentRest    = 1;
 let currentCat     = 'all';
@@ -18,7 +21,8 @@ const CATS = ['all','bowl','salad','rice','roti','soup','smoothie','dessert'];
 // ── Load restaurant list ──────────────────────────────────────────────────────
 async function loadRestaurantList() {
   try {
-    const res      = await fetch(`${_MENU_API_BASE}/api/restaurants`);
+    const res = await fetch(`${getApiBase()}/api/restaurants`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
     ALL_RESTS_META = await res.json();
     buildRestSelector();
   } catch (err) {
@@ -49,7 +53,6 @@ async function switchRest(id, btn) {
   const searchEl = document.getElementById('menuSearch');
   if (searchEl) searchEl.value = '';
 
-  // Reset category sidebar
   document.querySelectorAll('.sidebar-cat-btn').forEach(b => b.classList.remove('active'));
   const allCatBtn = document.querySelector('.sidebar-cat-btn');
   if (allCatBtn) allCatBtn.classList.add('active');
@@ -65,24 +68,56 @@ async function switchRest(id, btn) {
 async function loadMenu() {
   const grid  = document.getElementById('menuGrid');
   const empty = document.getElementById('emptyMsg');
-  if (grid) grid.innerHTML = `<p style="color:var(--grey-500);text-align:center;padding:40px;grid-column:1/-1;">Loading menu...</p>`;
+  if (grid)  grid.innerHTML = `<p style="color:var(--grey-500);text-align:center;padding:40px;grid-column:1/-1;">Loading menu...</p>`;
   if (empty) empty.style.display = 'none';
 
+  // ✅ Build URL with only defined params — don't send null/undefined
+  const params = new URLSearchParams();
+  if (currentCat  && currentCat  !== 'all') params.set('cat',  currentCat);
+  if (currentDiet && currentDiet !== 'all') params.set('diet', currentDiet);
+  if (searchQuery) params.set('q', searchQuery);
+
+  const queryString = params.toString();
+  const url = `${getApiBase()}/api/restaurants/${currentRest}/menu${queryString ? '?' + queryString : ''}`;
+
+  console.log('Fetching menu from:', url); // ✅ helpful for debugging
+
   try {
-    const url = `${_MENU_API_BASE}/api/restaurants/${currentRest}/menu`;
     const res = await fetch(url);
 
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    // ✅ Check HTTP status before parsing
+    if (!res.ok) {
+      const body = await res.text(); // read error body
+      console.error(`Menu endpoint error ${res.status}:`, body);
+      if (grid) grid.innerHTML = `
+        <p style="color:#e74c3c;text-align:center;padding:40px;grid-column:1/-1;">
+          Menu load failed (HTTP ${res.status}). See browser console for details.
+        </p>`;
+      return;
+    }
+
+    // ✅ Check content-type before JSON parse
+    const contentType = res.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) {
+      const body = await res.text();
+      console.error('Menu returned non-JSON:', body);
+      if (grid) grid.innerHTML = `
+        <p style="color:#e74c3c;text-align:center;padding:40px;grid-column:1/-1;">
+          Unexpected server response. Check console for details.
+        </p>`;
+      return;
+    }
 
     ALL_MENU = await res.json();
+    console.log(`Loaded ${ALL_MENU.length} menu items for restaurant ${currentRest}`);
     renderMenu();
 
   } catch (err) {
-    console.error('Failed to load menu:', err);
+    console.error('Failed to load menu — full error:', err);
     if (grid) grid.innerHTML = `
       <p style="color:#e74c3c;text-align:center;padding:40px;grid-column:1/-1;">
-        Could not load menu. Make sure the backend is running on 
-        <strong>http://localhost:8080</strong>
+        Could not load menu. Error: <strong>${err.message}</strong><br/>
+        <small>Check browser console (F12 → Console tab) for more details.</small>
       </p>`;
   }
 }
@@ -92,8 +127,8 @@ function renderMenu() {
   const grid  = document.getElementById('menuGrid');
   const empty = document.getElementById('emptyMsg');
 
+  // ✅ Filter client-side (for search/category toggling without re-fetching)
   const items = ALL_MENU.filter(item => {
-    // Backend uses 'category' and 'dietType' fields
     const catOk  = currentCat  === 'all' || item.category === currentCat;
     const dietOk = currentDiet === 'all' || item.dietType === currentDiet;
     const srchOk = !searchQuery ||
@@ -111,7 +146,7 @@ function renderMenu() {
 
   grid.innerHTML = items.map(item => {
     const imgSrc = item.imageUrl || defaultFoodImg(item.category);
-    // Use item.id and currentRest — both as numbers, cart.js will stringify them
+    const restId = item.restaurantId || currentRest;
     return `
     <div class="food-card">
       <img src="${imgSrc}" alt="${item.name}" loading="lazy"
@@ -130,7 +165,7 @@ function renderMenu() {
           <span class="food-price">₹${item.price}</span>
           <button class="add-btn" onclick='Cart.add(${JSON.stringify({
             id:     item.id,
-            restId: currentRest,
+            restId: restId,
             name:   item.name,
             price:  item.price,
             img:    imgSrc
@@ -169,19 +204,19 @@ function setCat(cat, btn) {
   currentCat = cat;
   document.querySelectorAll('.sidebar-cat-btn').forEach(b => b.classList.remove('active'));
   if (btn) btn.classList.add('active');
-  renderMenu();
+  renderMenu(); // ✅ just re-filter client-side, no new fetch needed
 }
 
 function setDiet(diet, btn) {
   currentDiet = diet;
   document.querySelectorAll('[data-diet]').forEach(b => b.classList.remove('active'));
   if (btn) btn.classList.add('active');
-  renderMenu();
+  renderMenu(); // ✅ just re-filter client-side
 }
 
 function filterMenu() {
-  searchQuery = document.getElementById('menuSearch').value.toLowerCase();
-  renderMenu();
+  searchQuery = (document.getElementById('menuSearch').value || '').toLowerCase().trim();
+  renderMenu(); // ✅ just re-filter client-side
 }
 
 // ── Init ──────────────────────────────────────────────────────────────────────
@@ -189,6 +224,10 @@ async function init() {
   const params = new URLSearchParams(window.location.search);
   const restId = parseInt(params.get('rest'));
   if (restId) currentRest = restId;
+
+  // ✅ Handle category pre-filter from URL e.g. menu.html?cat=salad
+  const catParam = params.get('cat');
+  if (catParam) currentCat = catParam;
 
   await loadRestaurantList();
   buildCatSidebar();

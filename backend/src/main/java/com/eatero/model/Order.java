@@ -1,11 +1,14 @@
 package com.eatero.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 import java.util.List;
 
 @Entity
 @Table(name = "orders")
+@JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
 public class Order {
 
     @Id
@@ -14,10 +17,12 @@ public class Order {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", nullable = false)
+    @JsonIgnore  // ✅ don't serialize full User object — exposes password hash!
     private User user;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "restaurant_id", nullable = false)
+    @JsonIgnore  // ✅ don't serialize full Restaurant object
     private Restaurant restaurant;
 
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
@@ -54,6 +59,15 @@ public class Order {
     private LocalDateTime updatedAt;
 
     public Order() {}
+
+    // ✅ Expose IDs directly for frontend use
+    public Long getUserId() {
+        return user != null ? user.getId() : null;
+    }
+
+    public Long getRestaurantId() {
+        return restaurant != null ? restaurant.getId() : null;
+    }
 
     public Long getId()                  { return id; }
     public User getUser()                { return user; }

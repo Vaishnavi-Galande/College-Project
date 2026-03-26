@@ -1,9 +1,12 @@
 package com.eatero.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 
 @Entity
 @Table(name = "menu_items")
+@JsonIgnoreProperties({"hibernateLazyInitializer", "handler"}) // ✅ prevents Hibernate proxy serialization error
 public class MenuItem {
 
     @Id
@@ -12,6 +15,7 @@ public class MenuItem {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "restaurant_id", nullable = false)
+    @JsonIgnore  // ✅ prevents infinite recursion & lazy-load serialization error
     private Restaurant restaurant;
 
     @Column(nullable = false)
@@ -42,6 +46,11 @@ public class MenuItem {
     private String healthTags;
 
     public MenuItem() {}
+
+    // ✅ Expose restaurantId directly so frontend knows which restaurant this item belongs to
+    public Long getRestaurantId() {
+        return restaurant != null ? restaurant.getId() : null;
+    }
 
     public Long getId()               { return id; }
     public Restaurant getRestaurant() { return restaurant; }
