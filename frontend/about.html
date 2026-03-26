@@ -1,0 +1,89 @@
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>About Us – Eatero</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+</head>
+<body>
+
+  <nav class="navbar" id="navbar">
+    <a href="index.html" class="nav-logo"><span class="logo-leaf">🌿</span><span class="logo-text">Eatero</span></a>
+    <ul class="nav-links">
+      <li><a href="index.html">Home</a></li>
+      <li><a href="restaurant.html">Restaurants</a></li>
+      <li><a href="menu.html">Menu</a></li>
+      <li><a href="about.html" class="active">About Us</a></li>
+      <li><a href="contact.html">Contact</a></li>
+    </ul>
+    <div class="nav-actions">
+      <button class="icon-btn cart-btn" onclick="window.location='cart.html'">
+        <i class="fa-solid fa-basket-shopping"></i>
+        <span class="cart-badge" id="cartCount">0</span>
+      </button>
+      <a href="profile.html" class="icon-btn" id="navProfileBtn"><i class="fa-solid fa-user"></i></a>
+    </div>
+  </nav>
+
+  <section class="about-hero">
+    <div class="container">
+      <h1>About <span style="color:var(--green)">Eatero</span></h1>
+      <p>Built on a simple belief: healthy food should be as easy to order as any other food. No hidden charges. No unhealthy compromises.</p>
+    </div>
+  </section>
+
+  <section class="section-pad">
+    <div class="container" style="display:grid;grid-template-columns:1fr 1fr;gap:60px;align-items:center;">
+      <div>
+        <p style="color:var(--spice);font-weight:600;margin-bottom:10px;font-size:.9rem;letter-spacing:.06em;">OUR STORY</p>
+        <h2 style="font-family:var(--font-head);font-size:2rem;color:var(--dark);margin-bottom:16px;">Healthy Eating,<br/>Made Simple</h2>
+        <p style="color:var(--grey-700);line-height:1.8;margin-bottom:14px;">Eatero was born in Pune with a mission to connect health-conscious people with restaurants that actually care about nutrition. We are tired of scrolling through greasy options just to find one decent salad.</p>
+        <p style="color:var(--grey-700);line-height:1.8;margin-bottom:14px;">We partner directly with restaurants, verify their kitchen practices, and ensure every dish on our platform meets our nutrition standards — no hidden oils, no sugar overloads.</p>
+        <p style="color:var(--grey-700);line-height:1.8;"><strong style="color:var(--dark);">Platform Neutrality</strong> is at our core. We never charge restaurants hidden commissions that inflate your food price. What you see is what you pay.</p>
+      </div>
+      <div>
+        <img src="https://images.unsplash.com/photo-1498837167922-ddd27525d352?w=560&q=80" alt="Healthy Food" style="width:100%;border-radius:var(--radius);box-shadow:var(--shadow-lg);" />
+      </div>
+    </div>
+  </section>
+
+  <section class="section-pad bg-tinted">
+    <div class="container">
+      <h2 class="section-title">Our <span>Values</span></h2>
+      <div class="values-grid">
+        <div class="value-card">
+          <div class="value-icon">🌿</div>
+          <h3>100% Healthy</h3>
+          <p>Every dish is verified by our nutritionists. No junk hidden in healthy-sounding names.</p>
+        </div>
+        <div class="value-card">
+          <div class="value-icon">🤝</div>
+          <h3>Restaurant First</h3>
+          <p>Fair, transparent commission. We help restaurants grow, not just squeeze margins.</p>
+        </div>
+        <div class="value-card">
+          <div class="value-icon">🔒</div>
+          <h3>Safe & Secure</h3>
+          <p>UPI, cards and wallet payments — all encrypted. Your data stays yours.</p>
+        </div>
+        <div class="value-card">
+          <div class="value-icon">⚡</div>
+          <h3>Fast Delivery</h3>
+          <p>Average 25–35 minute delivery. Because fresh food shouldn't wait.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+
+
+  <script src="js/auth.js"></script>
+  <script src="js/cart.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

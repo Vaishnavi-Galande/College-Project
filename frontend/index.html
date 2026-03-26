@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Eatero – Healthy Food, Delivered</title>
+    <link rel="stylesheet" href="css/style.css" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"
+    />
+  </head>
+  <body>
+    <!-- ── NAVBAR ───────────────────────────────────────── -->
+    <nav class="navbar" id="navbar">
+      <a href="index.html" class="nav-logo">
+        <span class="logo-leaf">🌿</span>
+        <span class="logo-text">Eatero</span>
+      </a>
+
+      <ul class="nav-links">
+        <li><a href="index.html" class="active">Home</a></li>
+        <li><a href="restaurant.html">Restaurants</a></li>
+        <li><a href="menu.html">Menu</a></li>
+        <li><a href="about.html">About Us</a></li>
+        <li><a href="contact.html">Contact</a></li>
+      </ul>
+
+      <div class="nav-actions">
+        <button
+          class="icon-btn"
+          onclick="window.location = 'menu.html'"
+          title="Search"
+        >
+          <i class="fa-solid fa-magnifying-glass"></i>
+        </button>
+        <button
+          class="icon-btn cart-btn"
+          onclick="window.location = 'cart.html'"
+          title="Cart"
+        >
+          <i class="fa-solid fa-basket-shopping"></i>
+          <span class="cart-badge" id="cartCount">0</span>
+        </button>
+        <a href="profile.html" class="icon-btn" id="navProfileBtn" title="Profile"
+          ><i class="fa-solid fa-user"></i
+        ></a>
+      </div>
+
+      <button class="hamburger" id="hamburger">
+        <span></span><span></span><span></span>
+      </button>
+    </nav>
+
+    <!-- ── HERO ─────────────────────────────────────────── -->
+    <section class="hero">
+      <div class="hero-content">
+        <p class="hero-tag">🥗 Healthy • Fresh • Delivered</p>
+        <h1 class="hero-title">Eat <em>Better</em>,<br />Live Stronger</h1>
+        <p class="hero-sub">
+          Discover nutritious meals from top healthy restaurants near you — no
+          guilt, just flavour.
+        </p>
+        <div class="hero-search">
+          <i class="fa-solid fa-location-dot"></i>
+          <input
+            type="text"
+            placeholder="Enter your location…"
+            id="locationInput"
+          />
+          <button
+            class="btn-primary"
+            onclick="window.location = 'restaurant.html'"
+          >
+            Find Food
+          </button>
+        </div>
+        <div class="hero-stats">
+          <div class="stat"><strong>50+</strong><span>Restaurants</span></div>
+          <div class="stat">
+            <strong>200+</strong><span>Healthy Dishes</span>
+          </div>
+          <div class="stat">
+            <strong>30 min</strong><span>Avg. Delivery</span>
+          </div>
+        </div>
+      </div>
+      <div class="hero-visual">
+        <div class="hero-img-ring">
+          <img
+            src="https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=500&q=80"
+            alt="Healthy Bowl"
+            class="hero-img"
+          />
+        </div>
+        <div class="floating-badge badge-1">🥑 Avocado Bowl</div>
+        <div class="floating-badge badge-2">⭐ 4.9 Rated</div>
+        <div class="floating-badge badge-3">🚴 30 min</div>
+      </div>
+    </section>
+
+    <!-- ── CATEGORIES ────────────────────────────────────── -->
+    <section class="categories section-pad">
+      <div class="container">
+        <h2 class="section-title">Browse <span>Categories</span></h2>
+        <div class="cat-grid">
+          <a href="menu.html?cat=salad" class="cat-card">
+            <div class="cat-icon">🥗</div>
+            <span>Salads</span>
+          </a>
+          <a href="menu.html?cat=bowl" class="cat-card">
+            <div class="cat-icon">🍲</div>
+            <span>Bowls</span>
+          </a>
+          <a href="menu.html?cat=smoothie" class="cat-card">
+            <div class="cat-icon">🥤</div>
+            <span>Smoothies</span>
+          </a>
+          <a href="menu.html?cat=roti" class="cat-card">
+            <div class="cat-icon">🫓</div>
+            <span>Rotis</span>
+          </a>
+          <a href="menu.html?cat=rice" class="cat-card">
+            <div class="cat-icon">🍚</div>
+            <span>Rice</span>
+          </a>
+          <a href="menu.html?cat=soup" class="cat-card">
+            <div class="cat-icon">🍜</div>
+            <span>Soups</span>
+          </a>
+          <a href="menu.html?cat=dessert" class="cat-card">
+            <div class="cat-icon">🍮</div>
+            <span>Healthy Desserts</span>
+          </a>
+          <a href="menu.html?cat=nonveg" class="cat-card">
+            <div class="cat-icon">🍗</div>
+            <span>Lean Proteins</span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── FEATURED RESTAURANTS ──────────────────────────── -->
+    <section class="featured section-pad bg-tinted">
+      <div class="container">
+        <div class="section-header">
+          <h2 class="section-title">Top <span>Restaurants</span></h2>
+          <a href="restaurant.html" class="view-all">View All →</a>
+        </div>
+        <div class="rest-grid" id="featuredRest"></div>
+      </div>
+    </section>
+
+    <!-- ── AI RECOMMENDATION BANNER ──────────────────────── -->
+    <section class="ai-banner section-pad">
+      <div class="container ai-inner">
+        <div class="ai-text">
+          <h2>Get Personalised <span>Meal Recommendations</span></h2>
+          <p>
+            Tell us your health goals — weight loss, muscle gain, balanced diet
+            — and our AI picks the best dishes for you.
+          </p>
+          <a href="ai-recommend.html" class="btn-primary">Try AI Recommender</a>
+        </div>
+        <div class="ai-img">
+          <img
+            src="https://images.unsplash.com/photo-1490645935967-10de6ba17061?w=480&q=80"
+            alt="AI Meal Planning"
+          />
+        </div>
+      </div>
+    </section>
+
+    <!-- ── FOOTER ─────────────────────────────────────────── -->
+    <footer class="footer">
+      <div class="container footer-grid">
+        <div class="footer-brand">
+          <span class="logo-leaf">🌿</span><span class="logo-text">Eatero</span>
+          <p>
+            Healthy meals. Happy lives. Delivered fresh to your door every day.
+          </p>
+          <div class="social-links">
+            <a href="#"><i class="fa-brands fa-instagram"></i></a>
+            <a href="#"><i class="fa-brands fa-facebook"></i></a>
+            <a href="#"><i class="fa-brands fa-twitter"></i></a>
+          </div>
+        </div>
+        <div class="footer-links">
+          <h4>Quick Links</h4>
+          <ul>
+            <li><a href="restaurant.html">Restaurants</a></li>
+            <li><a href="menu.html">Menu</a></li>
+            <li><a href="ai-recommend.html">AI Recommend</a></li>
+            <li><a href="about.html">About Us</a></li>
+          </ul>
+        </div>
+        <div class="footer-links">
+          <h4>Support</h4>
+          <ul>
+            <li><a href="contact.html">Contact Us</a></li>
+            <li><a href="#">FAQ</a></li>
+            <li><a href="#">Privacy Policy</a></li>
+            <li><a href="#">Terms of Service</a></li>
+          </ul>
+        </div>
+        <div class="footer-contact">
+          <h4>Contact</h4>
+          <p><i class="fa-solid fa-envelope"></i> <a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="e2919792928d9096a287839687908dcc818d8f">[email&#160;protected]</a></p>
+          <p><i class="fa-solid fa-phone"></i> +91 9512364789</p>
+          <p>
+            <i class="fa-solid fa-location-dot"></i> Shop 11, Siddhivinayak Road, Ravet, Pune
+          </p>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <p>© 2025 Eatero. All rights reserved. Made with 💚 in Pune.</p>
+          </div>
+    </footer>
+
+    <script src="js/auth.js"></script>
+    <script src="js/cart.js"></script>
+    <script src="js/main.js"></script>
+  </body>
+</html>

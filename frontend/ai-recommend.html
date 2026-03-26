@@ -1,0 +1,109 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Recommendations – Eatero</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+</head>
+<body>
+
+  <nav class="navbar" id="navbar">
+    <a href="index.html" class="nav-logo"><span class="logo-leaf">🌿</span><span class="logo-text">Eatero</span></a>
+    <ul class="nav-links">
+      <li><a href="index.html">Home</a></li>
+      <li><a href="restaurant.html">Restaurants</a></li>
+      <li><a href="menu.html">Menu</a></li>
+      <li><a href="about.html">About Us</a></li>
+    </ul>
+    <div class="nav-actions">
+      <button class="icon-btn cart-btn" onclick="window.location='cart.html'">
+        <i class="fa-solid fa-basket-shopping"></i>
+        <span class="cart-badge" id="cartCount">0</span>
+      </button>
+      <a href="profile.html" class="icon-btn" id="navProfileBtn"><i class="fa-solid fa-user"></i></a>
+    </div>
+  </nav>
+
+  <section class="ai-page">
+    <div class="container">
+      <!-- Header -->
+      <div style="text-align:center;margin-bottom:48px;">
+        <p style="background:rgba(160,187,76,.15);border:1px solid var(--green);border-radius:50px;padding:6px 16px;font-size:.85rem;font-weight:600;color:var(--dark);display:inline-block;margin-bottom:16px;">✨ AI-Powered</p>
+        <h1 style="font-family:var(--font-head);font-size:clamp(2rem,4vw,3rem);color:var(--dark);margin-bottom:12px;">Personalised Meal <span style="color:var(--spice)">Recommendations</span></h1>
+        <p style="color:var(--grey-500);max-width:500px;margin:0 auto;">Tell us your health goal and preferences — our AI will suggest the best dishes from our menu for you.</p>
+      </div>
+
+      <!-- Form Card -->
+      <div class="ai-form-card">
+        <h2>What's your goal?</h2>
+        <p>Pick a goal and dietary preference to get personalised suggestions.</p>
+
+        <div class="goal-grid" id="goalGrid">
+          <button class="goal-btn" data-goal="weight-loss" onclick="setGoal('weight-loss',this)">
+            <span class="goal-icon">⚖️</span>Weight Loss
+          </button>
+          <button class="goal-btn" data-goal="muscle-gain" onclick="setGoal('muscle-gain',this)">
+            <span class="goal-icon">💪</span>Muscle Gain
+          </button>
+          <button class="goal-btn" data-goal="balanced" onclick="setGoal('balanced',this)">
+            <span class="goal-icon">🌿</span>Balanced Diet
+          </button>
+          <button class="goal-btn" data-goal="energy" onclick="setGoal('energy',this)">
+            <span class="goal-icon">⚡</span>High Energy
+          </button>
+          <button class="goal-btn" data-goal="immunity" onclick="setGoal('immunity',this)">
+            <span class="goal-icon">🛡️</span>Boost Immunity
+          </button>
+          <button class="goal-btn" data-goal="detox" onclick="setGoal('detox',this)">
+            <span class="goal-icon">🍋</span>Detox
+          </button>
+        </div>
+
+        <div class="form-group">
+          <label>Dietary Preference</label>
+          <select id="dietPref">
+            <option value="any">Any</option>
+            <option value="veg">Vegetarian</option>
+            <option value="vegan">Vegan</option>
+            <option value="nonveg">Non-Vegetarian</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>Allergies / Avoid (optional)</label>
+          <input type="text" id="allergies" placeholder="e.g. nuts, dairy, gluten…" />
+        </div>
+
+        <button class="btn-primary" style="width:100%;padding:14px;font-size:1rem;" onclick="getRecommendations()">
+          ✨ Get My Recommendations
+        </button>
+      </div>
+
+      <!-- Results -->
+      <div class="ai-results" id="aiResults" style="display:none;">
+        <div id="aiLoading" class="ai-loading">
+          <div class="spinner"></div>
+          <p>Analysing your preferences…</p>
+        </div>
+        <div id="aiCards" style="display:none;">
+          <h3 id="aiResultTitle">Recommended for you</h3>
+          <div class="menu-grid" id="recGrid"></div>
+          <div style="text-align:center;margin-top:32px;">
+            <button class="btn-outline" onclick="resetRec()">Try Different Goal</button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <div class="toast" id="toast"></div>
+  <script src="js/auth.js"></script>
+  <script src="js/cart.js"></script>
+  <script src="js/ai-recommend.js"></script>
+</body>
+</html>

@@ -1,0 +1,76 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Menu – Eatero</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+</head>
+<body>
+
+  <nav class="navbar" id="navbar">
+    <a href="index.html" class="nav-logo"><span class="logo-leaf">🌿</span><span class="logo-text">Eatero</span></a>
+    <ul class="nav-links">
+      <li><a href="index.html">Home</a></li>
+      <li><a href="restaurant.html">Restaurants</a></li>
+      <li><a href="menu.html" class="active">Menu</a></li>
+      <li><a href="about.html">About Us</a></li>
+      <li><a href="contact.html">Contact</a></li>
+    </ul>
+    <div class="nav-actions">
+      <button class="icon-btn" id="searchToggle"><i class="fa-solid fa-magnifying-glass"></i></button>
+      <button class="icon-btn cart-btn" onclick="window.location='cart.html'">
+        <i class="fa-solid fa-basket-shopping"></i>
+        <span class="cart-badge" id="cartCount">0</span>
+      </button>
+      <a href="profile.html" class="icon-btn" id="navProfileBtn"><i class="fa-solid fa-user"></i></a>
+    </div>
+  </nav>
+
+  <section class="page-hero" style="padding-bottom:30px;">
+    <div class="container">
+      <h1>Our <span style="color:var(--spice)">Menu</span></h1>
+      <p>Filter by restaurant or category. All dishes are nutritionist-approved.</p>
+      <div class="hero-search" style="max-width:380px;margin:20px auto 0;">
+        <i class="fa-solid fa-magnifying-glass"></i>
+        <input type="text" placeholder="Search dishes…" id="menuSearch" oninput="filterMenu()" />
+      </div>
+    </div>
+  </section>
+
+  <section class="section-pad">
+    <div class="container">
+      <!-- Restaurant selector -->
+      <div class="filter-bar" id="restFilter" style="margin-bottom:24px;">
+        <span style="font-weight:600;font-size:.9rem;color:var(--dark);margin-right:8px;">Restaurant:</span>
+      </div>
+      <div class="menu-layout">
+        <!-- Sidebar categories -->
+        <aside class="menu-sidebar">
+          <h3>Categories</h3>
+          <div class="sidebar-cats" id="catButtons"></div>
+          <h3 style="margin-top:8px;">Diet Type</h3>
+          <div class="sidebar-cats" id="dietButtons">
+            <button class="sidebar-cat-btn active" data-diet="all" onclick="setDiet('all',this)">All</button>
+            <button class="sidebar-cat-btn" data-diet="veg"    onclick="setDiet('veg',this)">🥦 Veg</button>
+            <button class="sidebar-cat-btn" data-diet="nonveg" onclick="setDiet('nonveg',this)">🍗 Non-Veg</button>
+          </div>
+        </aside>
+        <!-- Food cards -->
+        <div>
+          <div class="menu-grid" id="menuGrid"></div>
+          <p id="emptyMsg" style="display:none;color:var(--grey-500);text-align:center;padding:40px 0;">No dishes found. Try another filter.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="toast" id="toast"></div>
+  <script src="js/auth.js"></script>
+  <script src="js/cart.js"></script>
+  <script src="js/menu.js"></script>
+</body>
+</html>

@@ -1,0 +1,174 @@
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Payment – Eatero</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+</head>
+<body>
+
+  <nav class="navbar" id="navbar">
+    <a href="index.html" class="nav-logo"><span class="logo-leaf">🌿</span><span class="logo-text">Eatero</span></a>
+    <ul class="nav-links">
+      <li><a href="index.html">Home</a></li>
+      <li><a href="restaurant.html">Restaurants</a></li>
+      <li><a href="menu.html">Menu</a></li>
+    </ul>
+    <div class="nav-actions">
+      <button class="icon-btn cart-btn" onclick="window.location='cart.html'">
+        <i class="fa-solid fa-basket-shopping"></i>
+        <span class="cart-badge" id="cartCount">0</span>
+      </button>
+      <a href="profile.html" class="icon-btn" id="navProfileBtn"><i class="fa-solid fa-user"></i></a>
+    </div>
+  </nav>
+
+  <!-- Progress bar -->
+  <div style="background:var(--offwhite);padding:calc(var(--nav-h) + 20px) 0 20px;">
+    <div class="container">
+      <div style="display:flex;align-items:center;gap:0;max-width:500px;margin:0 auto;">
+        <div style="text-align:center;flex:1;">
+          <div style="width:32px;height:32px;background:var(--green);border-radius:50%;display:flex;align-items:center;justify-content:center;color:white;font-size:.8rem;font-weight:700;margin:0 auto 6px;">✓</div>
+          <span style="font-size:.78rem;color:var(--dark);font-weight:500;">Cart</span>
+        </div>
+        <div style="flex:1;height:2px;background:var(--green);"></div>
+        <div style="text-align:center;flex:1;">
+          <div style="width:32px;height:32px;background:var(--green);border-radius:50%;display:flex;align-items:center;justify-content:center;color:white;font-size:.8rem;font-weight:700;margin:0 auto 6px;">✓</div>
+          <span style="font-size:.78rem;color:var(--dark);font-weight:500;">Address</span>
+        </div>
+        <div style="flex:1;height:2px;background:var(--spice);"></div>
+        <div style="text-align:center;flex:1;">
+          <div style="width:32px;height:32px;background:var(--spice);border-radius:50%;display:flex;align-items:center;justify-content:center;color:white;font-size:.8rem;font-weight:700;margin:0 auto 6px;">3</div>
+          <span style="font-size:.78rem;color:var(--spice);font-weight:600;">Payment</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section style="padding:40px 0 80px;">
+    <div class="container" style="display:grid;grid-template-columns:1fr 360px;gap:32px;align-items:start;">
+
+      <!-- Payment form -->
+      <div class="payment-card" style="max-width:100%;margin:0;">
+        <p id="payGreeting" style="display:none;font-size:.9rem;color:var(--green);font-weight:600;margin-bottom:6px;"></p>
+        <h2>Choose Payment</h2>
+        <p class="sub">All transactions are 100% secure and encrypted.</p>
+
+        <div class="pay-methods">
+          <div class="pay-method active" id="pm-upi" onclick="switchPay('upi')">
+            <div class="pm-icon">📱</div>UPI
+          </div>
+          <div class="pay-method" id="pm-card" onclick="switchPay('card')">
+            <div class="pm-icon">💳</div>Card
+          </div>
+          <div class="pay-method" id="pm-cod" onclick="switchPay('cod')">
+            <div class="pm-icon">💵</div>Cash
+          </div>
+        </div>
+
+        <!-- UPI SECTION -->
+        <div id="section-upi">
+          <div class="upi-box">
+            <div class="upi-qr">📲</div>
+            <div class="upi-info">
+              <p>Scan & Pay using any UPI app</p>
+              <div class="upi-id">eatero@upi</div>
+              <p style="font-size:.78rem;color:var(--grey-500);margin-top:4px;">GPay • PhonePe • Paytm • BHIM</p>
+            </div>
+          </div>
+          <div style="text-align:center;color:var(--grey-500);font-size:.88rem;margin:12px 0;">— OR enter UPI ID —</div>
+          <div class="form-group">
+            <label>Your UPI ID</label>
+            <input type="text" id="upiId" placeholder="e.g. yourname@gpay" />
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:16px;">
+            <input type="checkbox" id="useQrPay" style="width:16px;height:16px;accent-color:var(--green);cursor:pointer;" />
+            <label for="useQrPay" style="font-size:.88rem;color:var(--grey-500);cursor:pointer;margin:0;">I'll pay by scanning the QR code above</label>
+          </div>
+          <button class="btn-primary" style="width:100%;padding:14px;font-size:1rem;" onclick="placeOrder()">
+            Pay ₹<span id="upiTotal">0</span> via UPI
+          </button>
+        </div>
+
+        <!-- CARD SECTION -->
+        <div id="section-card" style="display:none;">
+          <div class="form-group">
+            <label>Cardholder Name</label>
+            <input type="text" id="cardName" placeholder="Name on card" />
+          </div>
+          <div class="form-group">
+            <label>Card Number</label>
+            <input type="text" id="cardNum" placeholder="1234 5678 9012 3456" maxlength="19" oninput="formatCard(this)" />
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+            <div class="form-group">
+              <label>Expiry</label>
+              <input type="text" id="cardExpiry" placeholder="MM / YY" maxlength="7" />
+            </div>
+            <div class="form-group">
+              <label>CVV</label>
+              <input type="password" id="cardCvv" placeholder="•••" maxlength="3" />
+            </div>
+          </div>
+          <button class="btn-primary" style="width:100%;padding:14px;font-size:1rem;" onclick="placeOrder()">
+            Pay ₹<span id="cardTotal">0</span> Securely
+          </button>
+        </div>
+
+        <!-- COD SECTION -->
+        <div id="section-cod" style="display:none;">
+          <div style="background:rgba(160,187,76,.1);border:1.5px solid var(--green);border-radius:var(--radius-sm);padding:20px;text-align:center;margin-bottom:20px;">
+            <div style="font-size:2.5rem;margin-bottom:8px;">💵</div>
+            <p style="font-weight:600;color:var(--dark);">Cash on Delivery</p>
+            <p style="font-size:.85rem;color:var(--grey-500);margin-top:6px;">Keep exact change ready. Delivery partner will collect payment.</p>
+          </div>
+          <button class="btn-primary" style="width:100%;padding:14px;font-size:1rem;" onclick="placeOrder()">
+            Place Order – Pay ₹<span id="codTotal">0</span> on Delivery
+          </button>
+        </div>
+      </div>
+
+      <!-- Order Summary Sidebar -->
+      <div class="cart-summary" style="position:sticky;top:calc(var(--nav-h) + 20px);">
+        <h3>Order Summary</h3>
+        <div id="payOrderItems" style="margin-bottom:16px;"></div>
+        <div class="summary-row"><span>Subtotal</span><span id="paySub">₹0</span></div>
+        <div class="summary-row"><span>Delivery</span><span>₹40</span></div>
+        <div class="summary-row"><span>GST (5%)</span><span id="payGst">₹0</span></div>
+        <div class="summary-row total"><span>Total</span><span id="payTotal">₹0</span></div>
+        <a href="cart.html" style="display:block;text-align:center;color:var(--spice);font-size:.85rem;margin-top:16px;font-weight:600;">← Edit Cart</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Order Success Modal -->
+  <div id="successModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9999;align-items:center;justify-content:center;">
+    <div style="background:white;border-radius:var(--radius);padding:48px;text-align:center;max-width:420px;width:90%;animation:popIn .4s ease;">
+      <div style="font-size:4rem;margin-bottom:16px;">🎉</div>
+      <h2 style="font-family:var(--font-head);font-size:1.8rem;color:var(--dark);margin-bottom:8px;">Order Placed!</h2>
+      <p style="color:var(--grey-500);margin-bottom:24px;">Your healthy meal is on the way! Estimated delivery: <strong>25–35 min</strong></p>
+      <div style="background:var(--offwhite);border-radius:8px;padding:16px;margin-bottom:8px;">
+        <p style="font-size:.9rem;color:var(--dark);margin-bottom:6px;">Order ID: <strong id="orderId"></strong></p>
+        <p style="font-size:.85rem;color:var(--grey-500);">Total Paid: <strong id="orderTotal"></strong> via <strong id="orderMethod"></strong></p>
+      </div>
+      <p style="font-size:.8rem;color:var(--grey-500);margin-bottom:24px;">You can view this order in your profile under Order History.</p>
+      <a href="profile.html" class="btn-primary" style="display:block;margin-bottom:10px;">View Order History</a>
+      <a href="index.html" class="btn-outline" style="display:block;">Back to Home</a>
+    </div>
+  </div>
+
+  <style>
+    @keyframes popIn { from { transform: scale(.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+    @media (max-width:768px) { .container > div { grid-template-columns: 1fr !important; } }
+  </style>
+
+  <script src="js/auth.js"></script>
+  <script src="js/cart.js"></script>
+  <script src="js/payment.js"></script>
+</body>
+</html>
