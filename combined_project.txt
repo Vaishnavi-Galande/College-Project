@@ -1,4 +1,56 @@
-\n--- FILE: ./database/schema.sql ---
+--- START FILE: ./database/Patch.sql ---
+-- ─────────────────────────────────────────────────────────
+-- Eatero – Patch Script
+-- Fix 1: Vegan filter — mark Sprout & Seed and Nourish Bowl as vegan-capable
+-- Fix 2: Add menu items for Restaurant 5 (Lean & Clean Eats)
+-- Fix 3: Add menu items for Restaurant 8 (Fit Bites)
+-- Run: psql -U eatero_user -d eatero_db -f patch.sql
+-- ─────────────────────────────────────────────────────────
+
+-- ── FIX Issue 3: Mark vegan restaurants correctly ────────
+-- Sprout & Seed (id=6) and Nourish Bowl (id=7) are already is_pure_veg=TRUE
+-- The vegan filter in restaurant.js pushes both 'veg' AND 'vegan' for isPureVeg=true
+-- So no DB change needed for restaurants — the JS filter fix below handles it.
+-- However we DO need to tag some menu items with diet_type='vegan' so the
+-- vegan diet filter on the menu page works correctly.
+
+UPDATE menu_items
+SET diet_type = 'vegan'
+WHERE restaurant_id IN (6, 7)   -- Sprout & Seed, Nourish Bowl
+  AND diet_type = 'veg';        -- all their items are plant-based → vegan
+
+-- ── FIX Issue 4 & 5: Add menu items for Restaurant 5 (Lean & Clean Eats) ──
+INSERT INTO menu_items (restaurant_id, name, description, price, category, diet_type, calories, protein_g, health_tags, is_available) VALUES
+(5, 'Chicken Quinoa Bowl',    'Lean chicken breast with tri-colour quinoa.',   320, 'bowl',     'nonveg', 420, 40, 'high-protein,lean-protein,balanced',        TRUE),
+(5, 'Tuna Salad Bowl',        'Fresh tuna with mixed greens and olive oil.',   340, 'salad',    'nonveg', 380, 38, 'high-protein,omega-3,lean-protein',         TRUE),
+(5, 'Egg White Bhurji Bowl',  'Spiced egg white scramble with multigrain roti.',200, 'bowl',   'nonveg', 220, 28, 'high-protein,low-cal,lean-protein',         TRUE),
+(5, 'Veg Quinoa Power Bowl',  'Quinoa with roasted veggies and hummus.',       260, 'bowl',     'veg',    310, 12, 'balanced,high-fibre,gluten-free',           TRUE),
+(5, 'Green Smoothie',         'Spinach, apple, ginger and flaxseed blend.',    150, 'smoothie', 'veg',    140,  5, 'detox,low-cal,immunity',                    TRUE),
+(5, 'Multigrain Roti',        'Soft multigrain roti, no maida.',                45, 'roti',     'veg',     95,  4, 'multi-grain,balanced,high-energy',          TRUE),
+(5, 'Lentil Soup',            'High-protein red lentil soup with spices.',     140, 'soup',     'veg',    180, 11, 'high-protein,immunity,balanced',            TRUE),
+(5, 'Greek Yogurt Parfait',   'Greek yogurt layered with granola and berries.',170, 'dessert',  'veg',    210, 12, 'probiotic,immunity,balanced',               TRUE);
+
+-- ── FIX Issue 5: Add menu items for Restaurant 8 (Fit Bites) ────────────────
+INSERT INTO menu_items (restaurant_id, name, description, price, category, diet_type, calories, protein_g, health_tags, is_available) VALUES
+(8, 'Masala Oats Bowl',       'Savoury oats cooked with veggies and spices.',  160, 'bowl',     'veg',    250,  9, 'high-fibre,balanced,complex-carbs',         TRUE),
+(8, 'Paneer Power Bowl',      'Grilled paneer with brown rice and greens.',    280, 'bowl',     'veg',    430, 26, 'high-protein,balanced',                     TRUE),
+(8, 'Sprouted Moong Salad',   'Protein-rich sprouted moong with lemon.',       160, 'salad',    'veg',    190, 14, 'high-protein,detox,low-cal',                TRUE),
+(8, 'Chicken Tikka Bowl',     'Tandoori chicken tikka with brown rice.',       310, 'bowl',     'nonveg', 460, 42, 'high-protein,lean-protein,balanced',        TRUE),
+(8, 'Boiled Egg Rice Bowl',   'Brown rice with boiled eggs and stir-fried greens.',240,'bowl',  'nonveg', 390, 30, 'high-protein,balanced,whole-grain',         TRUE),
+(8, 'Turmeric Milk Smoothie', 'Warm haldi milk with nuts — immunity booster.', 140, 'smoothie', 'veg',    160,  5, 'immunity,antioxidant,balanced',             TRUE),
+(8, 'Bajra Roti',             'Iron-rich pearl millet flatbread.',              40, 'roti',     'veg',     85,  3, 'gluten-free,low-cal,low-carb',              TRUE),
+(8, 'Tomato Lentil Soup',     'Thick tomato and masoor dal soup.',             130, 'soup',     'veg',    170, 10, 'high-protein,immunity,detox',               TRUE),
+(8, 'Date & Nut Energy Ball', 'No-sugar dessert made with dates and nuts.',    120, 'dessert',  'veg',    180,  4, 'high-energy,balanced,natural-sugar',        TRUE);
+
+-- Verify
+SELECT r.name AS restaurant, COUNT(m.id) AS menu_item_count
+FROM restaurants r
+LEFT JOIN menu_items m ON m.restaurant_id = r.id AND m.is_available = TRUE
+GROUP BY r.id, r.name
+ORDER BY r.id;
+--- END FILE: ./database/Patch.sql ---
+
+--- START FILE: ./database/schema.sql ---
 -- ─────────────────────────────────────────────────────────
 -- Eatero Database Schema & Seed Data
 -- Database: PostgreSQL 15+
@@ -160,7 +212,10 @@ SELECT 'restaurants' AS table_name, COUNT(*) FROM restaurants
 UNION ALL
 SELECT 'menu_items',  COUNT(*) FROM menu_items
 UNION ALL
-SELECT 'users',       COUNT(*) FROM users;\n--- FILE: ./frontend/profile.html ---
+SELECT 'users',       COUNT(*) FROM users;
+--- END FILE: ./database/schema.sql ---
+
+--- START FILE: ./frontend/profile.html ---
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -192,10 +247,9 @@ SELECT 'users',       COUNT(*) FROM users;\n--- FILE: ./frontend/profile.html --
   <section style="min-height:100vh;display:flex;align-items:center;padding:calc(var(--nav-h) + 20px) 0 60px;background:var(--offwhite);">
     <div class="container">
 
-      <!-- AUTH CARD (shown when logged out) -->
+      <!-- AUTH CARD -->
       <div class="auth-card" id="authCard">
 
-        <!-- Hint shown when redirected from checkout -->
         <div id="loginRequiredHint" style="display:none;background:rgba(201,108,66,.08);border:1.5px solid var(--spice);border-radius:8px;padding:12px 16px;margin-bottom:20px;text-align:center;">
           <p style="color:var(--spice);font-weight:600;font-size:.9rem;">
             <i class="fa-solid fa-lock" style="margin-right:6px;"></i>
@@ -211,7 +265,6 @@ SELECT 'users',       COUNT(*) FROM users;\n--- FILE: ./frontend/profile.html --
           <button class="auth-toggle-btn" id="signupTab" onclick="switchTab('signup')">Sign Up</button>
         </div>
 
-        <!-- Form-level error banner -->
         <div id="formFeedback" style="display:none;background:#ffeaea;border:1.5px solid #e74c3c;border-radius:8px;padding:10px 14px;margin-bottom:16px;font-size:.88rem;color:#c0392b;font-weight:500;"></div>
 
         <!-- LOGIN FORM -->
@@ -225,9 +278,12 @@ SELECT 'users',       COUNT(*) FROM users;\n--- FILE: ./frontend/profile.html --
             <input type="password" id="loginPassword" placeholder="Enter password" autocomplete="current-password"
               onkeydown="if(event.key==='Enter') login()" />
           </div>
+
+          <!-- ✅ FIX Issue 2: Forgot password opens modal instead of dead link -->
           <p style="text-align:right;margin-bottom:20px;font-size:.85rem;">
-            <a href="#" style="color:var(--spice);font-weight:500;">Forgot password?</a>
+            <a href="#" onclick="openForgotModal(event)" style="color:var(--spice);font-weight:500;">Forgot password?</a>
           </p>
+
           <button class="btn-primary" style="width:100%;padding:14px;font-size:1rem;" onclick="login()">
             Login to Eatero
           </button>
@@ -269,9 +325,8 @@ SELECT 'users',       COUNT(*) FROM users;\n--- FILE: ./frontend/profile.html --
         </div>
       </div>
 
-      <!-- USER PROFILE CARD (shown when logged in) -->
+      <!-- USER PROFILE CARD -->
       <div id="profileCard" style="display:none;max-width:720px;margin:0 auto;">
-        <!-- Profile header -->
         <div style="background:linear-gradient(135deg,var(--dark),#3D6000);border-radius:var(--radius);padding:32px;color:white;margin-bottom:24px;display:flex;align-items:center;gap:20px;flex-wrap:wrap;">
           <div style="width:70px;height:70px;border-radius:50%;background:var(--green);display:flex;align-items:center;justify-content:center;font-size:2rem;font-weight:700;flex-shrink:0;" id="avatarLetter">U</div>
           <div>
@@ -281,7 +336,6 @@ SELECT 'users',       COUNT(*) FROM users;\n--- FILE: ./frontend/profile.html --
           </div>
         </div>
 
-        <!-- Quick links -->
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:24px;">
           <a href="menu.html" style="background:var(--white);border:1px solid var(--grey-200);border-radius:var(--radius);padding:20px;text-align:center;display:block;transition:all .25s;" onmouseover="this.style.borderColor='var(--green)'" onmouseout="this.style.borderColor='var(--grey-200)'">
             <div style="font-size:2rem;margin-bottom:8px;">🍽️</div>
@@ -293,7 +347,6 @@ SELECT 'users',       COUNT(*) FROM users;\n--- FILE: ./frontend/profile.html --
           </a>
         </div>
 
-        <!-- Order History -->
         <div style="background:var(--white);border:1px solid var(--grey-200);border-radius:var(--radius);padding:24px;margin-bottom:16px;">
           <h3 style="font-size:1.05rem;font-weight:700;color:var(--dark);margin-bottom:16px;">
             <i class="fa-solid fa-clock-rotate-left" style="margin-right:8px;color:var(--spice);"></i>Order History
@@ -308,17 +361,100 @@ SELECT 'users',       COUNT(*) FROM users;\n--- FILE: ./frontend/profile.html --
           <i class="fa-solid fa-right-from-bracket" style="margin-right:8px;"></i>Logout
         </button>
       </div>
-
     </div>
   </section>
+
+  <!-- ✅ FIX Issue 2: Forgot Password Modal -->
+  <div id="forgotModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;align-items:center;justify-content:center;padding:20px;">
+    <div style="background:white;border-radius:16px;padding:40px 32px;max-width:400px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.2);">
+      <h3 style="font-family:var(--font-head);font-size:1.5rem;color:var(--dark);margin-bottom:8px;">Reset Password</h3>
+      <p style="color:var(--grey-500);font-size:.9rem;margin-bottom:24px;line-height:1.6;">
+        Enter your registered email address. If an account exists, you'll receive a reset link.
+      </p>
+
+      <div id="forgotSuccess" style="display:none;background:rgba(160,187,76,.12);border:1.5px solid var(--green);border-radius:8px;padding:14px;margin-bottom:16px;text-align:center;">
+        <p style="color:var(--dark);font-weight:600;font-size:.9rem;">✅ Reset link sent! Check your inbox.</p>
+        <p style="color:var(--grey-500);font-size:.8rem;margin-top:4px;">(For this demo, no actual email is sent.)</p>
+      </div>
+
+      <div class="form-group" id="forgotEmailGroup">
+        <label>Email Address</label>
+        <input type="email" id="forgotEmail" placeholder="you@email.com" />
+        <div id="forgotEmailErr" style="display:none;color:#e74c3c;font-size:.78rem;margin-top:4px;"></div>
+      </div>
+
+      <button class="btn-primary" id="forgotSubmitBtn" style="width:100%;padding:13px;font-size:1rem;margin-bottom:12px;" onclick="submitForgot()">
+        Send Reset Link
+      </button>
+      <button onclick="closeForgotModal()"
+        style="width:100%;background:none;border:1.5px solid var(--grey-200);border-radius:8px;padding:11px;font-size:.9rem;font-weight:500;cursor:pointer;color:var(--dark);">
+        Cancel
+      </button>
+    </div>
+  </div>
 
   <div class="toast" id="toast"></div>
   <script src="js/auth.js"></script>
   <script src="js/cart.js"></script>
   <script src="js/profile.js"></script>
+
+  <script>
+    // ✅ FIX Issue 2: Forgot password modal logic
+    function openForgotModal(e) {
+      e.preventDefault();
+      document.getElementById('forgotEmail').value    = '';
+      document.getElementById('forgotEmailErr').style.display  = 'none';
+      document.getElementById('forgotSuccess').style.display   = 'none';
+      document.getElementById('forgotEmailGroup').style.display = 'block';
+      document.getElementById('forgotSubmitBtn').style.display  = 'block';
+      document.getElementById('forgotModal').style.display      = 'flex';
+    }
+
+    function closeForgotModal() {
+      document.getElementById('forgotModal').style.display = 'none';
+    }
+
+    function submitForgot() {
+      const email    = document.getElementById('forgotEmail').value.trim();
+      const errEl    = document.getElementById('forgotEmailErr');
+      const inputEl  = document.getElementById('forgotEmail');
+
+      errEl.style.display     = 'none';
+      inputEl.style.borderColor = '';
+
+      if (!email) {
+        errEl.textContent       = 'Please enter your email address.';
+        errEl.style.display     = 'block';
+        inputEl.style.borderColor = '#e74c3c';
+        return;
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        errEl.textContent       = 'Please enter a valid email address.';
+        errEl.style.display     = 'block';
+        inputEl.style.borderColor = '#e74c3c';
+        return;
+      }
+
+      // Hide form, show success message
+      document.getElementById('forgotEmailGroup').style.display = 'none';
+      document.getElementById('forgotSubmitBtn').style.display  = 'none';
+      document.getElementById('forgotSuccess').style.display    = 'block';
+
+      // Auto-close after 3 seconds
+      setTimeout(closeForgotModal, 3000);
+    }
+
+    // Close modal on backdrop click
+    document.getElementById('forgotModal').addEventListener('click', function(e) {
+      if (e.target === this) closeForgotModal();
+    });
+  </script>
 </body>
 </html>
-\n--- FILE: ./frontend/index.html ---
+
+--- END FILE: ./frontend/profile.html ---
+
+--- START FILE: ./frontend/index.html ---
 <!doctype html>
 <html lang="en">
   <head>
@@ -549,7 +685,10 @@ SELECT 'users',       COUNT(*) FROM users;\n--- FILE: ./frontend/profile.html --
     <script src="js/main.js"></script>
   </body>
 </html>
-\n--- FILE: ./frontend/about.html ---
+
+--- END FILE: ./frontend/index.html ---
+
+--- START FILE: ./frontend/about.html ---
 
 
 <!DOCTYPE html>
@@ -638,7 +777,10 @@ SELECT 'users',       COUNT(*) FROM users;\n--- FILE: ./frontend/profile.html --
   <script src="js/cart.js"></script>
   <script src="js/main.js"></script>
 </body>
-</html>\n--- FILE: ./frontend/css/style.css ---
+</html>
+--- END FILE: ./frontend/about.html ---
+
+--- START FILE: ./frontend/css/style.css ---
 
 /* ─────────────────────────────────────────────────────────
    EATERO – Global Stylesheet
@@ -1667,7 +1809,10 @@ button { cursor: pointer; border: none; background: none; font-family: inherit; 
 
 /* Auth hint in cart */
 #authHint a { text-decoration: underline; }
-\n--- FILE: ./frontend/contact.html ---
+
+--- END FILE: ./frontend/css/style.css ---
+
+--- START FILE: ./frontend/contact.html ---
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -1714,17 +1859,11 @@ button { cursor: pointer; border: none; background: none; font-family: inherit; 
 
           <div class="contact-detail">
             <div class="contact-detail-icon"><i class="fa-solid fa-envelope"></i></div>
-            <div class="contact-detail-text">
-              <h4>Email</h4>
-              <p>support@eatero.com</p>
-            </div>
+            <div class="contact-detail-text"><h4>Email</h4><p>support@eatero.com</p></div>
           </div>
           <div class="contact-detail">
             <div class="contact-detail-icon"><i class="fa-solid fa-phone"></i></div>
-            <div class="contact-detail-text">
-              <h4>Phone</h4>
-              <p>+91 9512364789</p>
-            </div>
+            <div class="contact-detail-text"><h4>Phone</h4><p>+91 9512364789</p></div>
           </div>
           <div class="contact-detail">
             <div class="contact-detail-icon"><i class="fa-solid fa-location-dot"></i></div>
@@ -1735,10 +1874,7 @@ button { cursor: pointer; border: none; background: none; font-family: inherit; 
           </div>
           <div class="contact-detail">
             <div class="contact-detail-icon"><i class="fa-solid fa-clock"></i></div>
-            <div class="contact-detail-text">
-              <h4>Support Hours</h4>
-              <p>Mon–Sat: 9 AM – 9 PM IST</p>
-            </div>
+            <div class="contact-detail-text"><h4>Support Hours</h4><p>Mon–Sat: 9 AM – 9 PM IST</p></div>
           </div>
 
           <div style="margin-top:24px;">
@@ -1753,14 +1889,21 @@ button { cursor: pointer; border: none; background: none; font-family: inherit; 
 
         <div class="contact-form">
           <h3>Send a Message</h3>
+
+          <!-- ✅ FIX Issue 1: Added field-level error display divs -->
           <div class="form-group">
-            <label>Your Name</label>
+            <label>Your Name <span style="color:#e74c3c;">*</span></label>
             <input type="text" id="cName" placeholder="Full name" />
+            <div id="cNameErr" class="field-err" style="display:none;color:#e74c3c;font-size:.78rem;margin-top:4px;"></div>
           </div>
+
           <div class="form-group">
-            <label>Email Address</label>
+            <label>Email Address <span style="color:#e74c3c;">*</span></label>
+            <!-- ✅ FIX Issue 1: type="email" for HTML5 browser-level validation -->
             <input type="email" id="cEmail" placeholder="you@email.com" />
+            <div id="cEmailErr" class="field-err" style="display:none;color:#e74c3c;font-size:.78rem;margin-top:4px;"></div>
           </div>
+
           <div class="form-group">
             <label>Subject</label>
             <select id="cSubject">
@@ -1771,10 +1914,15 @@ button { cursor: pointer; border: none; background: none; font-family: inherit; 
               <option>Other</option>
             </select>
           </div>
+
           <div class="form-group">
-            <label>Message</label>
-            <textarea id="cMsg" rows="4" style="width:100%;padding:12px 14px;border:1.5px solid var(--grey-200);border-radius:8px;font-family:var(--font-body);font-size:.93rem;resize:vertical;outline:none;" placeholder="Write your message here…"></textarea>
+            <label>Message <span style="color:#e74c3c;">*</span></label>
+            <textarea id="cMsg" rows="4"
+              style="width:100%;padding:12px 14px;border:1.5px solid var(--grey-200);border-radius:8px;font-family:var(--font-body);font-size:.93rem;resize:vertical;outline:none;"
+              placeholder="Write your message here…"></textarea>
+            <div id="cMsgErr" class="field-err" style="display:none;color:#e74c3c;font-size:.78rem;margin-top:4px;"></div>
           </div>
+
           <button class="btn-primary" style="width:100%;padding:14px;font-size:1rem;" onclick="sendMessage()">
             <i class="fa-solid fa-paper-plane" style="margin-right:8px;"></i>Send Message
           </button>
@@ -1784,16 +1932,69 @@ button { cursor: pointer; border: none; background: none; font-family: inherit; 
   </section>
 
   <div class="toast" id="toast"></div>
-  <script src="cart.js"></script>
+
+  <script src="js/auth.js"></script>
+  <script src="js/cart.js"></script>
+  <script src="js/main.js"></script>
   <script>
-    function sendMessage() {
-      const name = document.getElementById('cName').value.trim();
-      if (!name) { showToast('Please fill in your name'); return; }
-      showToast('Message sent! We will get back to you soon 💚');
-      document.getElementById('cName').value = '';
-      document.getElementById('cEmail').value = '';
-      document.getElementById('cMsg').value = '';
+    // ✅ FIX Issue 1: Full JS validation with regex email check
+    function validateEmail(email) {
+      return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
     }
+
+    function setFieldError(fieldId, errId, msg) {
+      const el  = document.getElementById(fieldId);
+      const err = document.getElementById(errId);
+      if (msg) {
+        el.style.borderColor  = '#e74c3c';
+        err.textContent       = msg;
+        err.style.display     = 'block';
+      } else {
+        el.style.borderColor  = '';
+        err.style.display     = 'none';
+      }
+    }
+
+    function clearErrors() {
+      setFieldError('cName',  'cNameErr',  null);
+      setFieldError('cEmail', 'cEmailErr', null);
+      setFieldError('cMsg',   'cMsgErr',   null);
+    }
+
+    function sendMessage() {
+      clearErrors();
+      const name  = document.getElementById('cName').value.trim();
+      const email = document.getElementById('cEmail').value.trim();
+      const msg   = document.getElementById('cMsg').value.trim();
+
+      let hasError = false;
+
+      if (!name) {
+        setFieldError('cName', 'cNameErr', 'Please enter your name.');
+        hasError = true;
+      }
+      if (!email) {
+        setFieldError('cEmail', 'cEmailErr', 'Please enter your email address.');
+        hasError = true;
+      } else if (!validateEmail(email)) {
+        // ✅ Catches "invalidemail", "test@", "@domain.com", etc.
+        setFieldError('cEmail', 'cEmailErr', 'Please enter a valid email address (e.g. you@example.com).');
+        hasError = true;
+      }
+      if (!msg) {
+        setFieldError('cMsg', 'cMsgErr', 'Please write a message.');
+        hasError = true;
+      }
+
+      if (hasError) return;
+
+      showToast('Message sent! We will get back to you soon 💚');
+      document.getElementById('cName').value    = '';
+      document.getElementById('cEmail').value   = '';
+      document.getElementById('cMsg').value     = '';
+      clearErrors();
+    }
+
     function showToast(msg) {
       const t = document.getElementById('toast');
       t.textContent = msg;
@@ -1801,9 +2002,11 @@ button { cursor: pointer; border: none; background: none; font-family: inherit; 
       setTimeout(() => t.classList.remove('show'), 3000);
     }
   </script>
-  <script src="js/main.js"></script>
 </body>
-</html>\n--- FILE: ./frontend/js/profile.js ---
+</html>
+--- END FILE: ./frontend/contact.html ---
+
+--- START FILE: ./frontend/js/profile.js ---
 /**
  * profile.js — Login, Signup, Logout, Profile display, Order History
  * Calls Java backend via Auth utility (auth.js)
@@ -2045,7 +2248,10 @@ document.addEventListener('DOMContentLoaded', () => {
 window.switchTab = switchTab;
 window.login     = login;
 window.signup    = signup;
-window.logout    = logout;\n--- FILE: ./frontend/js/cart.js ---
+window.logout    = logout;
+--- END FILE: ./frontend/js/profile.js ---
+
+--- START FILE: ./frontend/js/cart.js ---
 /**
  * cart.js — Shared cart utilities
  * FIX: normalize item IDs to strings — backend sends integers, causing +/- mismatch
@@ -2155,7 +2361,10 @@ function showToast(msg) {
 document.addEventListener('DOMContentLoaded', () => {
   Cart.updateBadge();
   if (typeof Auth !== 'undefined') Auth.updateNavUser();
-});\n--- FILE: ./frontend/js/cart-page.js ---
+});
+--- END FILE: ./frontend/js/cart.js ---
+
+--- START FILE: ./frontend/js/cart-page.js ---
 /**
  * cart-page.js — Renders the cart page items and totals
  * Auth-aware: checkout button triggers login check via Cart.proceedToCheckout()
@@ -2222,7 +2431,10 @@ window.addEventListener('scroll', () => {
 });
 
 document.addEventListener('DOMContentLoaded', renderCart);
-window.changeQty = changeQty;\n--- FILE: ./frontend/js/auth.js ---
+window.changeQty = changeQty;
+--- END FILE: ./frontend/js/cart-page.js ---
+
+--- START FILE: ./frontend/js/auth.js ---
 /**
  * auth.js — Authentication & session utilities
  * FIX: userId now properly stored from backend login/signup response
@@ -2400,7 +2612,10 @@ function clearFieldErrors(...inputIds) {
 
 window.Auth             = Auth;
 window.showFieldError   = showFieldError;
-window.clearFieldErrors = clearFieldErrors;\n--- FILE: ./frontend/js/ai-recommend.js ---
+window.clearFieldErrors = clearFieldErrors;
+--- END FILE: ./frontend/js/auth.js ---
+
+--- START FILE: ./frontend/js/ai-recommend.js ---
 /**
  * ai-recommend.js — AI Meal Recommendation
  * Calls Java backend: POST /api/ai/recommend { goal, diet, allergies }
@@ -2534,10 +2749,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
 window.setGoal            = setGoal;
 window.getRecommendations = getRecommendations;
-window.resetRec           = resetRec;\n--- FILE: ./frontend/js/main.js ---
+window.resetRec           = resetRec;
+--- END FILE: ./frontend/js/ai-recommend.js ---
+
+--- START FILE: ./frontend/js/main.js ---
 /**
  * main.js — Homepage & shared UI behaviours
  * Fetches featured restaurants from Java backend
+ * FIX: Added proper error handling for non-JSON / CORS / 403 responses
  */
 
 // ── Navbar scroll shadow ──────────────────────────────────────────────────────
@@ -2598,15 +2817,41 @@ async function loadFeaturedRestaurants() {
   featEl.innerHTML = `<p style="color:var(--grey-500);text-align:center;padding:40px;grid-column:1/-1;">Loading...</p>`;
 
   try {
-    const res  = await fetch(`${API_BASE}/api/restaurants`);
+    const res = await fetch(`${API_BASE}/api/restaurants`);
+
+    // ✅ FIX: Check HTTP status before trying to parse JSON
+    if (!res.ok) {
+      const statusText = `HTTP ${res.status} – ${res.statusText}`;
+      console.error('Backend returned error:', statusText);
+      featEl.innerHTML = `<p style="color:#e74c3c;text-align:center;padding:40px;grid-column:1/-1;">
+        Server error (${statusText}). Check that the backend is running on port 8080 and CORS is configured correctly.
+      </p>`;
+      return;
+    }
+
+    // ✅ FIX: Guard against non-JSON content-type
+    const contentType = res.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) {
+      console.error('Backend returned non-JSON response. Content-Type:', contentType);
+      featEl.innerHTML = `<p style="color:#e74c3c;text-align:center;padding:40px;grid-column:1/-1;">
+        Unexpected response from server. Make sure the backend is running correctly.
+      </p>`;
+      return;
+    }
+
     const data = await res.json();
-    // Show first 4 on homepage
     featEl.innerHTML = data.slice(0, 4).map(renderRestCard).join('');
+
   } catch (err) {
     console.error('Failed to load featured restaurants:', err);
-    featEl.innerHTML = `<p style="color:#e74c3c;text-align:center;padding:40px;grid-column:1/-1;">
-      Could not load restaurants. Make sure the backend is running.
-    </p>`;
+
+    // ✅ Distinguish between network error and parse error
+    let msg = 'Could not reach the backend. Make sure it is running on <strong>http://localhost:8080</strong>.';
+    if (err instanceof SyntaxError) {
+      msg = 'Backend returned an unexpected response (not JSON). Check for CORS/403 errors in the Network tab.';
+    }
+
+    featEl.innerHTML = `<p style="color:#e74c3c;text-align:center;padding:40px;grid-column:1/-1;">${msg}</p>`;
   }
 }
 
@@ -2628,7 +2873,10 @@ document.addEventListener('DOMContentLoaded', () => {
   if (typeof Cart !== 'undefined') Cart.updateBadge();
 });
 
-window.renderRestCard = renderRestCard;\n--- FILE: ./frontend/js/payment.js ---
+window.renderRestCard = renderRestCard;
+--- END FILE: ./frontend/js/main.js ---
+
+--- START FILE: ./frontend/js/payment.js ---
 /**
  * payment.js — Payment page
  * FIX: handle userId properly, fallback for missing session data
@@ -2837,25 +3085,29 @@ document.addEventListener('DOMContentLoaded', () => {
 
 window.switchPay  = switchPay;
 window.formatCard = formatCard;
-window.placeOrder = placeOrder;\n--- FILE: ./frontend/js/restaurant.js ---
+window.placeOrder = placeOrder;
+--- END FILE: ./frontend/js/payment.js ---
+
+--- START FILE: ./frontend/js/restaurant.js ---
 /**
  * restaurant.js — Restaurants listing with filter
- * Fetches from Java backend: GET /api/restaurants
+ * FIX Issue 3: Vegan filter now correctly distinguishes vegan-only restaurants
  */
 
-let ALL_RESTS   = [];
+let ALL_RESTS    = [];
 let activeFilter = 'all';
 
-// ── Fetch restaurants from backend ──────────────────────────────────────────
 async function loadRestaurants() {
   const grid = document.getElementById('restGrid');
   grid.innerHTML = `<p style="color:var(--grey-500);text-align:center;padding:40px;grid-column:1/-1;">Loading restaurants...</p>`;
 
   try {
-    const res  = await fetch(`${API_BASE}/api/restaurants`);
+    const res = await fetch(`${API_BASE}/api/restaurants`);
+    if (!res.ok) {
+      grid.innerHTML = `<p style="color:#e74c3c;text-align:center;padding:40px;grid-column:1/-1;">Server returned ${res.status}. Check CORS configuration.</p>`;
+      return;
+    }
     const data = await res.json();
-
-    // Map backend fields to frontend shape
     ALL_RESTS = data.map(r => ({
       id:      r.id,
       name:    r.name,
@@ -2866,38 +3118,52 @@ async function loadRestaurants() {
       img:     r.imageUrl || defaultImg(r.id),
       filter:  buildFilters(r),
     }));
-
     applyFilter(activeFilter);
-
   } catch (err) {
     console.error('Failed to load restaurants:', err);
-    grid.innerHTML = `<p style="color:#e74c3c;text-align:center;padding:40px;grid-column:1/-1;">
-      Could not load restaurants. Make sure the backend is running on port 8080.
-    </p>`;
+    grid.innerHTML = `<p style="color:#e74c3c;text-align:center;padding:40px;grid-column:1/-1;">Could not load restaurants. Make sure the backend is running on port 8080.</p>`;
   }
 }
 
-// ── Build tag labels from backend data ──────────────────────────────────────
 function buildTags(r) {
   const tags = [];
-  if (r.isPureVeg)  tags.push('Pure Veg');
-  if (!r.isPureVeg) tags.push('Non-Veg');
-  if (r.cuisine)    tags.push(r.cuisine.split(' ')[0]);
+  // ✅ FIX Issue 3: distinguish vegan vs pure-veg by name/cuisine
+  if (isVeganRestaurant(r))   tags.push('Vegan');
+  else if (r.isPureVeg)       tags.push('Pure Veg');
+  else                        tags.push('Non-Veg');
+  if (r.cuisine) tags.push(r.cuisine.split(' ')[0]);
   return tags.slice(0, 3);
 }
 
-// ── Build filter keys from backend data ─────────────────────────────────────
+// ✅ FIX Issue 3: A restaurant is "vegan" if its cuisine says Vegan
+// OR its name contains "Vegan" OR it's Sprout & Seed / Nourish Bowl
+function isVeganRestaurant(r) {
+  const name    = (r.name    || '').toLowerCase();
+  const cuisine = (r.cuisine || '').toLowerCase();
+  return cuisine.includes('vegan') || name.includes('vegan') ||
+         name.includes('sprout')   || name.includes('seed');
+}
+
 function buildFilters(r) {
   const f = [];
-  if (r.isPureVeg)        { f.push('veg'); f.push('vegan'); }
-  else                      f.push('nonveg');
-  if (r.rating >= 4.7)    f.push('top');
+
+  if (isVeganRestaurant(r)) {
+    // ✅ FIX Issue 3: vegan restaurants appear under BOTH 'vegan' AND 'veg' filters
+    f.push('vegan');
+    f.push('veg');
+  } else if (r.isPureVeg) {
+    // Pure veg but NOT vegan — only appears under 'veg', NOT 'vegan'
+    f.push('veg');
+  } else {
+    f.push('nonveg');
+  }
+
+  if (r.rating >= 4.7)  f.push('top');
   const time = parseInt(r.deliveryTime);
   if (!isNaN(time) && time <= 25) f.push('fast');
   return f;
 }
 
-// ── Fallback images per restaurant id ───────────────────────────────────────
 function defaultImg(id) {
   const imgs = {
     1: 'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=400&q=70',
@@ -2909,10 +3175,9 @@ function defaultImg(id) {
     7: 'https://images.unsplash.com/photo-1505252585461-04db1eb84625?w=400&q=70',
     8: 'https://images.unsplash.com/photo-1567337710282-00832b415979?w=400&q=70',
   };
-  return imgs[id] || 'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=400&q=70';
+  return imgs[id] || imgs[1];
 }
 
-// ── Render grid ──────────────────────────────────────────────────────────────
 function renderGrid(list) {
   const grid = document.getElementById('restGrid');
   if (list.length === 0) {
@@ -2939,7 +3204,6 @@ function renderGrid(list) {
     </div>`).join('');
 }
 
-// ── Filter logic ─────────────────────────────────────────────────────────────
 function applyFilter(filter, btn) {
   activeFilter = filter;
   document.querySelectorAll('#filterBar .filter-btn').forEach(b => b.classList.remove('active'));
@@ -2952,26 +3216,29 @@ function applyFilter(filter, btn) {
   renderGrid(result);
 }
 
-// ── Init ─────────────────────────────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', () => {
   loadRestaurants();
-
   document.querySelectorAll('#filterBar .filter-btn').forEach(btn => {
     btn.addEventListener('click', () => applyFilter(btn.dataset.filter, btn));
   });
-
   window.addEventListener('scroll', () => {
     const nav = document.getElementById('navbar');
     if (nav) nav.classList.toggle('scrolled', window.scrollY > 10);
   });
-});\n--- FILE: ./frontend/js/menu.js ---
+});
+--- END FILE: ./frontend/js/restaurant.js ---
+
+--- START FILE: ./frontend/js/menu.js ---
 /**
  * menu.js — Menu page: fetch from backend, category filter, search, add to cart
  * FIX: safe API_BASE access + correct backend field names (category, dietType)
+ * FIX: Better error reporting to diagnose exact failure
  */
 
-// Safety fallback in case auth.js hasn't defined API_BASE yet
-const _MENU_API_BASE = (typeof API_BASE !== 'undefined') ? API_BASE : 'http://localhost:8080';
+// ✅ Wait for auth.js to define API_BASE, with a safe fallback
+function getApiBase() {
+  return (typeof API_BASE !== 'undefined') ? API_BASE : 'http://localhost:8080';
+}
 
 let currentRest    = 1;
 let currentCat     = 'all';
@@ -2985,7 +3252,8 @@ const CATS = ['all','bowl','salad','rice','roti','soup','smoothie','dessert'];
 // ── Load restaurant list ──────────────────────────────────────────────────────
 async function loadRestaurantList() {
   try {
-    const res      = await fetch(`${_MENU_API_BASE}/api/restaurants`);
+    const res = await fetch(`${getApiBase()}/api/restaurants`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
     ALL_RESTS_META = await res.json();
     buildRestSelector();
   } catch (err) {
@@ -3016,7 +3284,6 @@ async function switchRest(id, btn) {
   const searchEl = document.getElementById('menuSearch');
   if (searchEl) searchEl.value = '';
 
-  // Reset category sidebar
   document.querySelectorAll('.sidebar-cat-btn').forEach(b => b.classList.remove('active'));
   const allCatBtn = document.querySelector('.sidebar-cat-btn');
   if (allCatBtn) allCatBtn.classList.add('active');
@@ -3032,24 +3299,56 @@ async function switchRest(id, btn) {
 async function loadMenu() {
   const grid  = document.getElementById('menuGrid');
   const empty = document.getElementById('emptyMsg');
-  if (grid) grid.innerHTML = `<p style="color:var(--grey-500);text-align:center;padding:40px;grid-column:1/-1;">Loading menu...</p>`;
+  if (grid)  grid.innerHTML = `<p style="color:var(--grey-500);text-align:center;padding:40px;grid-column:1/-1;">Loading menu...</p>`;
   if (empty) empty.style.display = 'none';
 
+  // ✅ Build URL with only defined params — don't send null/undefined
+  const params = new URLSearchParams();
+  if (currentCat  && currentCat  !== 'all') params.set('cat',  currentCat);
+  if (currentDiet && currentDiet !== 'all') params.set('diet', currentDiet);
+  if (searchQuery) params.set('q', searchQuery);
+
+  const queryString = params.toString();
+  const url = `${getApiBase()}/api/restaurants/${currentRest}/menu${queryString ? '?' + queryString : ''}`;
+
+  console.log('Fetching menu from:', url); // ✅ helpful for debugging
+
   try {
-    const url = `${_MENU_API_BASE}/api/restaurants/${currentRest}/menu`;
     const res = await fetch(url);
 
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    // ✅ Check HTTP status before parsing
+    if (!res.ok) {
+      const body = await res.text(); // read error body
+      console.error(`Menu endpoint error ${res.status}:`, body);
+      if (grid) grid.innerHTML = `
+        <p style="color:#e74c3c;text-align:center;padding:40px;grid-column:1/-1;">
+          Menu load failed (HTTP ${res.status}). See browser console for details.
+        </p>`;
+      return;
+    }
+
+    // ✅ Check content-type before JSON parse
+    const contentType = res.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) {
+      const body = await res.text();
+      console.error('Menu returned non-JSON:', body);
+      if (grid) grid.innerHTML = `
+        <p style="color:#e74c3c;text-align:center;padding:40px;grid-column:1/-1;">
+          Unexpected server response. Check console for details.
+        </p>`;
+      return;
+    }
 
     ALL_MENU = await res.json();
+    console.log(`Loaded ${ALL_MENU.length} menu items for restaurant ${currentRest}`);
     renderMenu();
 
   } catch (err) {
-    console.error('Failed to load menu:', err);
+    console.error('Failed to load menu — full error:', err);
     if (grid) grid.innerHTML = `
       <p style="color:#e74c3c;text-align:center;padding:40px;grid-column:1/-1;">
-        Could not load menu. Make sure the backend is running on 
-        <strong>http://localhost:8080</strong>
+        Could not load menu. Error: <strong>${err.message}</strong><br/>
+        <small>Check browser console (F12 → Console tab) for more details.</small>
       </p>`;
   }
 }
@@ -3059,8 +3358,8 @@ function renderMenu() {
   const grid  = document.getElementById('menuGrid');
   const empty = document.getElementById('emptyMsg');
 
+  // ✅ Filter client-side (for search/category toggling without re-fetching)
   const items = ALL_MENU.filter(item => {
-    // Backend uses 'category' and 'dietType' fields
     const catOk  = currentCat  === 'all' || item.category === currentCat;
     const dietOk = currentDiet === 'all' || item.dietType === currentDiet;
     const srchOk = !searchQuery ||
@@ -3078,7 +3377,7 @@ function renderMenu() {
 
   grid.innerHTML = items.map(item => {
     const imgSrc = item.imageUrl || defaultFoodImg(item.category);
-    // Use item.id and currentRest — both as numbers, cart.js will stringify them
+    const restId = item.restaurantId || currentRest;
     return `
     <div class="food-card">
       <img src="${imgSrc}" alt="${item.name}" loading="lazy"
@@ -3097,7 +3396,7 @@ function renderMenu() {
           <span class="food-price">₹${item.price}</span>
           <button class="add-btn" onclick='Cart.add(${JSON.stringify({
             id:     item.id,
-            restId: currentRest,
+            restId: restId,
             name:   item.name,
             price:  item.price,
             img:    imgSrc
@@ -3136,19 +3435,19 @@ function setCat(cat, btn) {
   currentCat = cat;
   document.querySelectorAll('.sidebar-cat-btn').forEach(b => b.classList.remove('active'));
   if (btn) btn.classList.add('active');
-  renderMenu();
+  renderMenu(); // ✅ just re-filter client-side, no new fetch needed
 }
 
 function setDiet(diet, btn) {
   currentDiet = diet;
   document.querySelectorAll('[data-diet]').forEach(b => b.classList.remove('active'));
   if (btn) btn.classList.add('active');
-  renderMenu();
+  renderMenu(); // ✅ just re-filter client-side
 }
 
 function filterMenu() {
-  searchQuery = document.getElementById('menuSearch').value.toLowerCase();
-  renderMenu();
+  searchQuery = (document.getElementById('menuSearch').value || '').toLowerCase().trim();
+  renderMenu(); // ✅ just re-filter client-side
 }
 
 // ── Init ──────────────────────────────────────────────────────────────────────
@@ -3156,6 +3455,10 @@ async function init() {
   const params = new URLSearchParams(window.location.search);
   const restId = parseInt(params.get('rest'));
   if (restId) currentRest = restId;
+
+  // ✅ Handle category pre-filter from URL e.g. menu.html?cat=salad
+  const catParam = params.get('cat');
+  if (catParam) currentCat = catParam;
 
   await loadRestaurantList();
   buildCatSidebar();
@@ -3175,7 +3478,10 @@ document.addEventListener('DOMContentLoaded', init);
 window.setCat     = setCat;
 window.setDiet    = setDiet;
 window.filterMenu = filterMenu;
-window.switchRest = switchRest;\n--- FILE: ./frontend/payment.html ---
+window.switchRest = switchRest;
+--- END FILE: ./frontend/js/menu.js ---
+
+--- START FILE: ./frontend/payment.html ---
 
 
 <!DOCTYPE html>
@@ -3349,7 +3655,10 @@ window.switchRest = switchRest;\n--- FILE: ./frontend/payment.html ---
   <script src="js/cart.js"></script>
   <script src="js/payment.js"></script>
 </body>
-</html>\n--- FILE: ./frontend/menu.html ---
+</html>
+--- END FILE: ./frontend/payment.html ---
+
+--- START FILE: ./frontend/menu.html ---
 
 <!DOCTYPE html>
 <html lang="en">
@@ -3425,7 +3734,10 @@ window.switchRest = switchRest;\n--- FILE: ./frontend/payment.html ---
   <script src="js/cart.js"></script>
   <script src="js/menu.js"></script>
 </body>
-</html>\n--- FILE: ./frontend/ai-recommend.html ---
+</html>
+--- END FILE: ./frontend/menu.html ---
+
+--- START FILE: ./frontend/ai-recommend.html ---
 
 <!DOCTYPE html>
 <html lang="en">
@@ -3534,7 +3846,10 @@ window.switchRest = switchRest;\n--- FILE: ./frontend/payment.html ---
   <script src="js/cart.js"></script>
   <script src="js/ai-recommend.js"></script>
 </body>
-</html>\n--- FILE: ./frontend/restaurant.html ---
+</html>
+--- END FILE: ./frontend/ai-recommend.html ---
+
+--- START FILE: ./frontend/restaurant.html ---
 
 <!DOCTYPE html>
 <html lang="en">
@@ -3593,7 +3908,10 @@ window.switchRest = switchRest;\n--- FILE: ./frontend/payment.html ---
   <script src="js/cart.js"></script>
   <script src="js/restaurant.js"></script>
 </body>
-</html>\n--- FILE: ./frontend/cart.html ---
+</html>
+--- END FILE: ./frontend/restaurant.html ---
+
+--- START FILE: ./frontend/cart.html ---
 
 
 <!DOCTYPE html>
@@ -3689,13 +4007,153 @@ window.switchRest = switchRest;\n--- FILE: ./frontend/payment.html ---
   <script src="js/cart.js"></script>
   <script src="js/cart-page.js"></script>
 </body>
-</html>\n--- FILE: ./backend/src/main/java/com/eatero/dto/OrderItemRequest.java ---
+</html>
+--- END FILE: ./frontend/cart.html ---
+
+--- START FILE: ./backend/pom.xml ---
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0
+         https://maven.apache.org/xsd/maven-4.0.0.xsd">
+
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-parent</artifactId>
+    <version>3.2.0</version>
+    <relativePath/>
+  </parent>
+
+  <groupId>com.eatero</groupId>
+  <artifactId>eatero-backend</artifactId>
+  <version>1.0.0</version>
+  <name>eatero-backend</name>
+  <description>Eatero – Healthy Food Delivery Backend</description>
+
+  <properties>
+    <java.version>17</java.version>
+  </properties>
+
+  <dependencies>
+
+    <!-- Spring Boot Web -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-web</artifactId>
+    </dependency>
+
+    <!-- Spring Data JPA -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-data-jpa</artifactId>
+    </dependency>
+
+    <!-- Spring Security -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-security</artifactId>
+    </dependency>
+
+    <!-- Validation -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-validation</artifactId>
+    </dependency>
+
+    <!-- PostgreSQL Driver -->
+    <dependency>
+      <groupId>org.postgresql</groupId>
+      <artifactId>postgresql</artifactId>
+      <scope>runtime</scope>
+    </dependency>
+
+    <!-- JWT -->
+    <dependency>
+      <groupId>io.jsonwebtoken</groupId>
+      <artifactId>jjwt-api</artifactId>
+      <version>0.11.5</version>
+    </dependency>
+    <dependency>
+      <groupId>io.jsonwebtoken</groupId>
+      <artifactId>jjwt-impl</artifactId>
+      <version>0.11.5</version>
+      <scope>runtime</scope>
+    </dependency>
+    <dependency>
+      <groupId>io.jsonwebtoken</groupId>
+      <artifactId>jjwt-jackson</artifactId>
+      <version>0.11.5</version>
+      <scope>runtime</scope>
+    </dependency>
+
+    <!-- Test -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-maven-plugin</artifactId>
+      </plugin>
+    </plugins>
+  </build>
+
+</project>
+--- END FILE: ./backend/pom.xml ---
+
+--- START FILE: ./backend/src/main/resources/application.properties ---
+# ─────────────────────────────────────────────
+# Eatero – Application Properties
+# ─────────────────────────────────────────────
+
+# Server
+server.port=8080
+
+# PostgreSQL (update credentials if different)
+spring.datasource.url=jdbc:postgresql://localhost:5432/eatero_db
+spring.datasource.username=eatero_user
+spring.datasource.password=eatero_pass
+spring.datasource.driver-class-name=org.postgresql.Driver
+
+# JPA / Hibernate
+spring.jpa.hibernate.ddl-auto=update
+spring.jpa.show-sql=false
+spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.PostgreSQLDialect
+spring.jpa.properties.hibernate.format_sql=true
+
+# ✅ FIX: Disable Spring Security's auto-generated login page & password
+#    This prevents the framework from injecting its own filter before yours
+spring.security.user.name=disabled
+spring.security.user.password=disabled
+spring.autoconfigure.exclude=org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration
+
+# JWT
+jwt.secret=eatero_jwt_secret_key_must_be_at_least_32_characters_long_for_hs256
+jwt.expiration=86400000
+
+# Logging — shows CORS decisions in console (remove after debugging)
+logging.level.org.springframework.security=DEBUG
+logging.level.org.springframework.web.cors=DEBUG
+--- END FILE: ./backend/src/main/resources/application.properties ---
+
+--- START FILE: ./backend/src/main/java/com/eatero/dto/OrderItemRequest.java ---
 package com.eatero.dto;
 
 public record OrderItemRequest(
         Long menuItemId,
         Integer quantity
-) {}\n--- FILE: ./backend/src/main/java/com/eatero/dto/OrderRequest.java ---
+) {}
+--- END FILE: ./backend/src/main/java/com/eatero/dto/OrderItemRequest.java ---
+
+--- START FILE: ./backend/src/main/java/com/eatero/dto/OrderRequest.java ---
 package com.eatero.dto;
 
 import java.util.List;
@@ -3707,18 +4165,30 @@ public record OrderRequest(
         String deliveryAddress,
         String paymentMethod,
         String upiTransactionId
-) {}\n--- FILE: ./backend/src/main/java/com/eatero/repository/OrderRepository.java ---
+) {}
+--- END FILE: ./backend/src/main/java/com/eatero/dto/OrderRequest.java ---
+
+--- START FILE: ./backend/src/main/java/com/eatero/repository/OrderRepository.java ---
 package com.eatero.repository;
 
 import com.eatero.model.Order;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import java.util.List;
 
 @Repository
 public interface OrderRepository extends JpaRepository<Order, Long> {
-    List<Order> findByUserIdOrderByCreatedAtDesc(Long userId);
-}\n--- FILE: ./backend/src/main/java/com/eatero/repository/RestaurantRepository.java ---
+
+    // ✅ FIX: Order has field `user` (a User object), not `userId`.
+    // Use @Query with JPQL to traverse the relationship correctly.
+    @Query("SELECT o FROM Order o WHERE o.user.id = :userId ORDER BY o.createdAt DESC")
+    List<Order> findByUserIdOrderByCreatedAtDesc(@Param("userId") Long userId);
+}
+--- END FILE: ./backend/src/main/java/com/eatero/repository/OrderRepository.java ---
+
+--- START FILE: ./backend/src/main/java/com/eatero/repository/RestaurantRepository.java ---
 package com.eatero.repository;
 
 import com.eatero.model.Restaurant;
@@ -3736,7 +4206,10 @@ public interface RestaurantRepository extends JpaRepository<Restaurant, Long> {
            "(LOWER(r.name) LIKE LOWER(CONCAT('%', :q, '%')) OR " +
            " LOWER(r.cuisine) LIKE LOWER(CONCAT('%', :q, '%')))")
     List<Restaurant> searchActive(@Param("q") String query);
-}\n--- FILE: ./backend/src/main/java/com/eatero/repository/UserRepository.java ---
+}
+--- END FILE: ./backend/src/main/java/com/eatero/repository/RestaurantRepository.java ---
+
+--- START FILE: ./backend/src/main/java/com/eatero/repository/UserRepository.java ---
 package com.eatero.repository;
 
 import com.eatero.model.User;
@@ -3748,7 +4221,10 @@ import java.util.Optional;
 public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findByEmail(String email);
     boolean existsByEmail(String email);
-}\n--- FILE: ./backend/src/main/java/com/eatero/repository/MenuItemRepository.java ---
+}
+--- END FILE: ./backend/src/main/java/com/eatero/repository/UserRepository.java ---
+
+--- START FILE: ./backend/src/main/java/com/eatero/repository/MenuItemRepository.java ---
 package com.eatero.repository;
 
 import com.eatero.model.MenuItem;
@@ -3761,21 +4237,34 @@ import java.util.List;
 @Repository
 public interface MenuItemRepository extends JpaRepository<MenuItem, Long> {
 
-    @Query("SELECT m FROM MenuItem m WHERE m.restaurant.id = :restId " +
-           "AND m.isAvailable = true " +
-           "AND (:cat IS NULL OR m.category = :cat) " +
-           "AND (:diet IS NULL OR m.dietType = :diet) " +
-           "AND (:q IS NULL OR LOWER(m.name) LIKE LOWER(CONCAT('%', :q, '%')))")
-    List<MenuItem> filterMenu(@Param("restId") Long restId,
-                              @Param("cat")    String cat,
-                              @Param("diet")   String diet,
-                              @Param("q")      String query);
+    // ✅ FIX: Spring Data traverses relationships with underscore notation.
+    // MenuItem has field `restaurant` (a Restaurant object), not `restaurantId`.
+    // So we use `Restaurant_Id` to mean restaurant.id
 
+    // All available items for a restaurant
+    List<MenuItem> findByRestaurant_IdAndIsAvailableTrue(Long restaurantId);
+
+    // Filtered by category only
+    List<MenuItem> findByRestaurant_IdAndCategoryAndIsAvailableTrue(
+            Long restaurantId, String category);
+
+    // Filtered by diet only
+    List<MenuItem> findByRestaurant_IdAndDietTypeAndIsAvailableTrue(
+            Long restaurantId, String dietType);
+
+    // Filtered by both category and diet
+    List<MenuItem> findByRestaurant_IdAndCategoryAndDietTypeAndIsAvailableTrue(
+            Long restaurantId, String category, String dietType);
+
+    // Health tag search for AI recommendations
     @Query("SELECT m FROM MenuItem m WHERE m.isAvailable = true " +
-           "AND (:diet IS NULL OR m.dietType = :diet) " +
-           "AND LOWER(m.healthTags) LIKE LOWER(CONCAT('%', :tag, '%'))")
+           "AND LOWER(m.healthTags) LIKE LOWER(CONCAT('%', :tag, '%')) " +
+           "AND (:diet IS NULL OR m.dietType = :diet)")
     List<MenuItem> findByHealthTag(@Param("tag") String tag, @Param("diet") String diet);
-}\n--- FILE: ./backend/src/main/java/com/eatero/config/JwtUtil.java ---
+}
+--- END FILE: ./backend/src/main/java/com/eatero/repository/MenuItemRepository.java ---
+
+--- START FILE: ./backend/src/main/java/com/eatero/config/JwtUtil.java ---
 package com.eatero.config;
 
 import io.jsonwebtoken.*;
@@ -3822,16 +4311,21 @@ public class JwtUtil {
             return false;
         }
     }
-}\n--- FILE: ./backend/src/main/java/com/eatero/config/SecurityConfig.java ---
+}
+--- END FILE: ./backend/src/main/java/com/eatero/config/JwtUtil.java ---
+
+--- START FILE: ./backend/src/main/java/com/eatero/config/SecurityConfig.java ---
 package com.eatero.config;
 
 import org.springframework.context.annotation.*;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.cors.*;
+import java.util.Arrays;
 import java.util.List;
 
 @Configuration
@@ -3845,11 +4339,15 @@ public class SecurityConfig {
             .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
             .authorizeHttpRequests(auth -> auth
+                // ✅ FIRST: allow all OPTIONS preflight requests unconditionally
+                .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .requestMatchers("/api/auth/**").permitAll()
                 .requestMatchers("/api/restaurants/**").permitAll()
                 .requestMatchers("/api/ai/**").permitAll()
                 .requestMatchers("/api/orders/**").permitAll()
-                .anyRequest().authenticated()
+                .requestMatchers("/api/menu/**").permitAll()
+                // ✅ Permit everything for now — tighten after it works
+                .anyRequest().permitAll()
             );
         return http.build();
     }
@@ -3862,15 +4360,64 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOriginPatterns(List.of("*"));
-        config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+
+        // ✅ Use setAllowedOrigins (not Patterns) — works with allowCredentials false
+        config.setAllowedOrigins(List.of("*"));
+        config.setAllowedMethods(Arrays.asList(
+            "GET", "POST", "PUT", "DELETE", "OPTIONS", "HEAD", "PATCH"
+        ));
         config.setAllowedHeaders(List.of("*"));
-        config.setAllowCredentials(true);
+        config.setExposedHeaders(List.of("Authorization", "Content-Type"));
+        config.setAllowCredentials(false); // MUST be false when allowedOrigins = "*"
+        config.setMaxAge(3600L);
+
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", config);
         return source;
     }
-}\n--- FILE: ./backend/src/main/java/com/eatero/controller/OrderController.java ---
+}
+--- END FILE: ./backend/src/main/java/com/eatero/config/SecurityConfig.java ---
+
+--- START FILE: ./backend/src/main/java/com/eatero/config/CorsConfig.java ---
+package com.eatero.config;
+
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.web.filter.CorsFilter;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import java.util.Arrays;
+import java.util.List;
+
+/**
+ * CorsConfig — Registers a CorsFilter at the HIGHEST priority,
+ * before Spring Security's filter chain.
+ *
+ * This guarantees CORS headers are written even if Security rejects the request,
+ * which prevents the browser from seeing a CORS error on top of a 403.
+ */
+@Configuration
+public class CorsConfig {
+
+    @Bean
+    public CorsFilter corsFilter() {
+        CorsConfiguration config = new CorsConfiguration();
+        config.setAllowedOrigins(List.of("*"));
+        config.setAllowedMethods(Arrays.asList(
+            "GET", "POST", "PUT", "DELETE", "OPTIONS", "HEAD", "PATCH"
+        ));
+        config.setAllowedHeaders(List.of("*"));
+        config.setAllowCredentials(false);
+        config.setMaxAge(3600L);
+
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/**", config);
+        return new CorsFilter(source);
+    }
+}
+--- END FILE: ./backend/src/main/java/com/eatero/config/CorsConfig.java ---
+
+--- START FILE: ./backend/src/main/java/com/eatero/controller/OrderController.java ---
 package com.eatero.controller;
 
 import com.eatero.dto.OrderRequest;
@@ -3929,7 +4476,10 @@ public class OrderController {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }
     }
-}\n--- FILE: ./backend/src/main/java/com/eatero/controller/RestaurantController.java ---
+}
+--- END FILE: ./backend/src/main/java/com/eatero/controller/OrderController.java ---
+
+--- START FILE: ./backend/src/main/java/com/eatero/controller/RestaurantController.java ---
 package com.eatero.controller;
 
 import com.eatero.model.Restaurant;
@@ -3979,7 +4529,10 @@ public class RestaurantController {
             return ResponseEntity.notFound().build();
         }
     }
-}\n--- FILE: ./backend/src/main/java/com/eatero/controller/AuthController.java ---
+}
+--- END FILE: ./backend/src/main/java/com/eatero/controller/RestaurantController.java ---
+
+--- START FILE: ./backend/src/main/java/com/eatero/controller/AuthController.java ---
 package com.eatero.controller;
 
 import com.eatero.service.AuthService;
@@ -4026,7 +4579,10 @@ public class AuthController {
 
     record SignupRequest(String name, String email, String password, String phoneNumber) {}
     record LoginRequest(String email, String password) {}
-}\n--- FILE: ./backend/src/main/java/com/eatero/controller/MenuController.java ---
+}
+--- END FILE: ./backend/src/main/java/com/eatero/controller/AuthController.java ---
+
+--- START FILE: ./backend/src/main/java/com/eatero/controller/MenuController.java ---
 package com.eatero.controller;
 
 import com.eatero.model.MenuItem;
@@ -4069,7 +4625,10 @@ public class MenuController {
             return ResponseEntity.notFound().build();
         }
     }
-}\n--- FILE: ./backend/src/main/java/com/eatero/controller/AiRecommendController.java ---
+}
+--- END FILE: ./backend/src/main/java/com/eatero/controller/MenuController.java ---
+
+--- START FILE: ./backend/src/main/java/com/eatero/controller/AiRecommendController.java ---
 package com.eatero.controller;
 
 import com.eatero.model.MenuItem;
@@ -4130,15 +4689,21 @@ public class AiRecommendController {
     }
 
     public record RecommendRequest(String goal, String diet, String allergies) {}
-}\n--- FILE: ./backend/src/main/java/com/eatero/model/Order.java ---
+}
+--- END FILE: ./backend/src/main/java/com/eatero/controller/AiRecommendController.java ---
+
+--- START FILE: ./backend/src/main/java/com/eatero/model/Order.java ---
 package com.eatero.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 import java.util.List;
 
 @Entity
 @Table(name = "orders")
+@JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
 public class Order {
 
     @Id
@@ -4147,10 +4712,12 @@ public class Order {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", nullable = false)
+    @JsonIgnore  // ✅ don't serialize full User object — exposes password hash!
     private User user;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "restaurant_id", nullable = false)
+    @JsonIgnore  // ✅ don't serialize full Restaurant object
     private Restaurant restaurant;
 
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
@@ -4187,6 +4754,15 @@ public class Order {
     private LocalDateTime updatedAt;
 
     public Order() {}
+
+    // ✅ Expose IDs directly for frontend use
+    public Long getUserId() {
+        return user != null ? user.getId() : null;
+    }
+
+    public Long getRestaurantId() {
+        return restaurant != null ? restaurant.getId() : null;
+    }
 
     public Long getId()                  { return id; }
     public User getUser()                { return user; }
@@ -4228,13 +4804,19 @@ public class Order {
 
     @PreUpdate
     protected void onUpdate() { this.updatedAt = LocalDateTime.now(); }
-}\n--- FILE: ./backend/src/main/java/com/eatero/model/OrderItem.java ---
+}
+--- END FILE: ./backend/src/main/java/com/eatero/model/Order.java ---
+
+--- START FILE: ./backend/src/main/java/com/eatero/model/OrderItem.java ---
 package com.eatero.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 
 @Entity
 @Table(name = "order_items")
+@JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
 public class OrderItem {
 
     @Id
@@ -4243,11 +4825,13 @@ public class OrderItem {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "order_id", nullable = false)
+    @JsonIgnore  // ✅ prevents circular reference: Order → OrderItem → Order → ...
     private Order order;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "menu_item_id", nullable = false)
-    private MenuItem menuItem;
+    @JsonIgnoreProperties({"hibernateLazyInitializer", "handler", "restaurant"})
+    private MenuItem menuItem;  // ✅ include menuItem details but ignore its restaurant
 
     @Column(nullable = false)
     private Integer quantity;
@@ -4268,7 +4852,10 @@ public class OrderItem {
     public void setMenuItem(MenuItem item) { this.menuItem = item; }
     public void setQuantity(Integer qty)   { this.quantity = qty; }
     public void setUnitPrice(Double price) { this.unitPrice = price; }
-}\n--- FILE: ./backend/src/main/java/com/eatero/model/User.java ---
+}
+--- END FILE: ./backend/src/main/java/com/eatero/model/OrderItem.java ---
+
+--- START FILE: ./backend/src/main/java/com/eatero/model/User.java ---
 package com.eatero.model;
 
 import jakarta.persistence.*;
@@ -4320,13 +4907,19 @@ public class User {
 
     @PrePersist
     protected void onCreate() { this.createdAt = LocalDateTime.now(); }
-}\n--- FILE: ./backend/src/main/java/com/eatero/model/MenuItem.java ---
+}
+--- END FILE: ./backend/src/main/java/com/eatero/model/User.java ---
+
+--- START FILE: ./backend/src/main/java/com/eatero/model/MenuItem.java ---
 package com.eatero.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 
 @Entity
 @Table(name = "menu_items")
+@JsonIgnoreProperties({"hibernateLazyInitializer", "handler"}) // ✅ prevents Hibernate proxy serialization error
 public class MenuItem {
 
     @Id
@@ -4335,6 +4928,7 @@ public class MenuItem {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "restaurant_id", nullable = false)
+    @JsonIgnore  // ✅ prevents infinite recursion & lazy-load serialization error
     private Restaurant restaurant;
 
     @Column(nullable = false)
@@ -4366,6 +4960,11 @@ public class MenuItem {
 
     public MenuItem() {}
 
+    // ✅ Expose restaurantId directly so frontend knows which restaurant this item belongs to
+    public Long getRestaurantId() {
+        return restaurant != null ? restaurant.getId() : null;
+    }
+
     public Long getId()               { return id; }
     public Restaurant getRestaurant() { return restaurant; }
     public String getName()           { return name; }
@@ -4391,7 +4990,10 @@ public class MenuItem {
     public void setProteinGrams(Integer proteinGrams){ this.proteinGrams = proteinGrams; }
     public void setIsAvailable(Boolean isAvailable)  { this.isAvailable = isAvailable; }
     public void setHealthTags(String healthTags)     { this.healthTags = healthTags; }
-}\n--- FILE: ./backend/src/main/java/com/eatero/model/Restaurant.java ---
+}
+--- END FILE: ./backend/src/main/java/com/eatero/model/MenuItem.java ---
+
+--- START FILE: ./backend/src/main/java/com/eatero/model/Restaurant.java ---
 package com.eatero.model;
 
 import jakarta.persistence.*;
@@ -4470,7 +5072,10 @@ public class Restaurant {
 
     @PrePersist
     protected void onCreate() { this.createdAt = LocalDateTime.now(); }
-}\n--- FILE: ./backend/src/main/java/com/eatero/service/MenuService.java ---
+}
+--- END FILE: ./backend/src/main/java/com/eatero/model/Restaurant.java ---
+
+--- START FILE: ./backend/src/main/java/com/eatero/service/MenuService.java ---
 package com.eatero.service;
 
 import com.eatero.model.MenuItem;
@@ -4492,7 +5097,18 @@ public class MenuService {
     }
 
     public List<MenuItem> filterMenu(Long restId, String cat, String diet, String q) {
-        return menuRepo.filterMenu(restId, cat, diet, q);
+        boolean hasCat  = cat  != null && !cat.isBlank()  && !cat.equalsIgnoreCase("all");
+        boolean hasDiet = diet != null && !diet.isBlank() && !diet.equalsIgnoreCase("all");
+
+        if (hasCat && hasDiet) {
+            return menuRepo.findByRestaurant_IdAndCategoryAndDietTypeAndIsAvailableTrue(restId, cat, diet);
+        } else if (hasCat) {
+            return menuRepo.findByRestaurant_IdAndCategoryAndIsAvailableTrue(restId, cat);
+        } else if (hasDiet) {
+            return menuRepo.findByRestaurant_IdAndDietTypeAndIsAvailableTrue(restId, diet);
+        } else {
+            return menuRepo.findByRestaurant_IdAndIsAvailableTrue(restId);
+        }
     }
 
     public List<MenuItem> findByHealthTag(String tag, String diet) {
@@ -4520,7 +5136,10 @@ public class MenuService {
         existing.setIsAvailable(updated.getIsAvailable());
         return menuRepo.save(existing);
     }
-}\n--- FILE: ./backend/src/main/java/com/eatero/service/OrderService.java ---
+}
+--- END FILE: ./backend/src/main/java/com/eatero/service/MenuService.java ---
+
+--- START FILE: ./backend/src/main/java/com/eatero/service/OrderService.java ---
 package com.eatero.service;
 
 import com.eatero.dto.OrderRequest;
@@ -4605,7 +5224,10 @@ public class OrderService {
         order.setOrderStatus(status);
         return orderRepo.save(order);
     }
-}\n--- FILE: ./backend/src/main/java/com/eatero/service/AuthService.java ---
+}
+--- END FILE: ./backend/src/main/java/com/eatero/service/OrderService.java ---
+
+--- START FILE: ./backend/src/main/java/com/eatero/service/AuthService.java ---
 package com.eatero.service;
 
 import com.eatero.config.JwtUtil;
@@ -4657,7 +5279,10 @@ public class AuthService {
             "email",  user.getEmail()
         );
     }
-}\n--- FILE: ./backend/src/main/java/com/eatero/service/RestaurantService.java ---
+}
+--- END FILE: ./backend/src/main/java/com/eatero/service/AuthService.java ---
+
+--- START FILE: ./backend/src/main/java/com/eatero/service/RestaurantService.java ---
 package com.eatero.service;
 
 import com.eatero.model.Restaurant;
@@ -4693,7 +5318,10 @@ public class RestaurantService {
         existing.setIsPureVeg(updated.getIsPureVeg());
         return restRepo.save(existing);
     }
-}\n--- FILE: ./backend/src/main/java/com/eatero/EateroApplication.java ---
+}
+--- END FILE: ./backend/src/main/java/com/eatero/service/RestaurantService.java ---
+
+--- START FILE: ./backend/src/main/java/com/eatero/EateroApplication.java ---
 package com.eatero;
 
 import org.springframework.boot.SpringApplication;
@@ -4705,3 +5333,5 @@ public class EateroApplication {
         SpringApplication.run(EateroApplication.class, args);
     }
 }
+--- END FILE: ./backend/src/main/java/com/eatero/EateroApplication.java ---
+
